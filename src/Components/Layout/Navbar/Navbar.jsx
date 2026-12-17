@@ -72,7 +72,7 @@ const Navbar = () => {
 
             <div className="flex flex-col leading-tight">
               <h1 className="text-[17px] sm:text-xl md:text-2xl font-extrabold text-[#082B4C] tracking-tight whitespace-nowrap">
-                Scholart <span className="text-[#E5A000]">Point</span>
+                Scholar <span className="text-[#E5A000]">Point</span>
               </h1>
 
               <p className="text-[7px] sm:text-[9px] md:text-[10px] font-bold tracking-[1.3px] sm:tracking-[2px] text-gray-500 uppercase mt-1 whitespace-nowrap">
