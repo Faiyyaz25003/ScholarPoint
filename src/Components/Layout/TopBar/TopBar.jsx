@@ -60,14 +60,6 @@ const TopBar = () => {
             </a>
 
             <a
-              href="#"
-              aria-label="X"
-              className="hover:text-[#E5A000] transition"
-            >
-              <FaXTwitter size={16} />
-            </a>
-
-            <a
               href="https://www.instagram.com/scholarpoint_official?fqnt=MWxqaWtreDM4MnJ3dA=="
               aria-label="Instagram"
               className="hover:text-[#E5A000] transition"
