@@ -200,7 +200,7 @@ export default function ScholarPointFooter() {
 
           {/* Quick links */}
           <section className="border-t border-white/30 pt-6 sm:border-t-0 sm:pt-0 lg:border-l lg:border-t-0 lg:pl-6">
-            <h2 className="mb-5 inline-flex rounded-full bg-[#ffc400] px-5 py-2 text-lg font-extrabold text-[#061d49]">
+            <h2 className="mb-5 inline-flex rounded-full bg-[#E5A000] px-5 py-2 text-lg font-extrabold text-[#061d49]">
               Quick Links
             </h2>
             <ul className="space-y-4">
@@ -234,7 +234,7 @@ export default function ScholarPointFooter() {
 
           {/* Classes */}
           <section className="border-t border-white/30 pt-6 sm:border-t-0 sm:pt-0 lg:border-l lg:border-t-0 lg:pl-6">
-            <h2 className="mb-5 inline-flex rounded-full bg-[#ffc400] px-5 py-2 text-lg font-extrabold text-[#061d49]">
+            <h2 className="mb-5 inline-flex rounded-full bg-[#E5A000] px-5 py-2 text-lg font-extrabold text-[#061d49]">
               Our Classes
             </h2>
             <ul className="space-y-4">
@@ -243,7 +243,7 @@ export default function ScholarPointFooter() {
                   key={item}
                   className="flex items-center gap-3 text-[15px] font-semibold text-slate-100"
                 >
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#ffc400] text-[#061d49]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E5A000] text-[#061d49]">
                     <Icon name="check" className="h-4 w-4" />
                   </span>
                   {item}
@@ -254,7 +254,7 @@ export default function ScholarPointFooter() {
 
           {/* Contact */}
           <section className="border-t border-white/30 pt-6 sm:border-t-0 sm:pt-0 lg:border-l lg:border-t-0 lg:pl-6">
-            <h2 className="mb-5 inline-flex rounded-full bg-[#ffc400] px-5 py-2 text-lg font-extrabold text-[#061d49]">
+            <h2 className="mb-5 inline-flex rounded-full bg-[#E5A000] px-5 py-2 text-lg font-extrabold text-[#061d49]">
               Contact Us
             </h2>
             <div className="space-y-5">
@@ -262,7 +262,7 @@ export default function ScholarPointFooter() {
                 href="tel:8591307228"
                 className="flex items-center gap-3 text-[19px] font-bold leading-6 transition hover:text-[#ffc400]"
               >
-                <span className="rounded-lg bg-[#ffc400] p-2.5 text-[#061d49]">
+                <span className="rounded-lg bg-[#E5A000] p-2.5 text-[#061d49]">
                   <Icon name="phone" />
                 </span>
                 <span>
@@ -275,13 +275,13 @@ export default function ScholarPointFooter() {
                 href="mailto:scholarpoint2015@gmail.com"
                 className="flex items-center gap-3 text-sm font-semibold transition hover:text-[#ffc400]"
               >
-                <span className="rounded-lg bg-[#ffc400] p-2.5 text-[#061d49]">
+                <span className="rounded-lg bg-[#E5A000] p-2.5 text-[#061d49]">
                   <Icon name="mail" />
                 </span>
                 <span className="break-all">scholarpoint2015@gmail.com</span>
               </a>
               <div className="flex items-start gap-3 text-[14px] font-medium leading-[1.55] text-slate-100">
-                <span className="mt-1 rounded-lg bg-[#ffc400] p-2.5 text-[#061d49]">
+                <span className="mt-1 rounded-lg bg-[#E5A000] p-2.5 text-[#061d49]">
                   <Icon name="pin" />
                 </span>
                 <span>
@@ -303,7 +303,7 @@ export default function ScholarPointFooter() {
 
           {/* Newsletter */}
           <section className="border-t border-white/30 pt-6 sm:col-span-2 sm:pt-6 lg:col-span-1 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-            <h2 className="mb-4 inline-flex rounded-full bg-[#ffc400] px-5 py-2 text-lg font-extrabold text-[#061d49]">
+            <h2 className="mb-4 inline-flex rounded-full bg-[#E5A000] px-5 py-2 text-lg font-extrabold text-[#061d49]">
               Stay Updated
             </h2>
             <p className="mb-5 text-[15px] leading-6 text-slate-100">
@@ -327,7 +327,7 @@ export default function ScholarPointFooter() {
               />
               <button
                 type="submit"
-                className="mx-auto flex w-fit items-center gap-3 rounded-xl bg-[#ffc400] px-8 py-3 text-base font-extrabold text-[#061d49] shadow-md transition hover:-translate-y-0.5 hover:bg-yellow-300"
+                className="mx-auto flex w-fit items-center gap-3 rounded-xl bg-[#E5A000] px-8 py-3 text-base font-extrabold text-[#061d49] shadow-md transition hover:-translate-y-0.5 hover:bg-yellow-300"
               >
                 <Icon name="send" className="h-5 w-5" />
                 Subscribe
