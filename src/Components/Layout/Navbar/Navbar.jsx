@@ -3,7 +3,104 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, Menu, X, GraduationCap } from "lucide-react";
+
+import { ChevronDown, Menu, X, GraduationCap, Mail, Phone } from "lucide-react";
+
+import {
+  FaFacebookF,
+  FaXTwitter,
+  FaInstagram,
+  FaLinkedinIn,
+} from "react-icons/fa6";
+
+// TOP CONTACT BAR
+const TopBar = () => {
+  return (
+    <div className="w-full bg-[#082B4C] text-white">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-5 lg:px-8 py-2">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
+          {/* CONTACT DETAILS */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-5 text-xs sm:text-sm">
+            {/* EMAIL */}
+            <a
+              href="mailto:scholarpoint2015@gmail.com"
+              className="flex items-center gap-2 hover:text-[#E5A000] transition"
+            >
+              <Mail size={15} />
+              <span>scholarpoint2015@gmail.com</span>
+            </a>
+
+            {/* PHONE NUMBERS */}
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Phone size={15} />
+
+              <a
+                href="tel:+918591307228"
+                className="hover:text-[#E5A000] transition"
+              >
+                +91 8591307228
+              </a>
+
+              <span className="text-gray-400">|</span>
+
+              <a
+                href="tel:+919372381936"
+                className="hover:text-[#E5A000] transition"
+              >
+                +91 9372381936
+              </a>
+            </div>
+          </div>
+
+          {/* SOCIAL MEDIA */}
+          <div className="flex items-center gap-4 text-sm">
+            <span className="font-semibold">Follow Us :</span>
+
+            <a
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Facebook"
+              className="hover:text-[#E5A000] transition"
+            >
+              <FaFacebookF size={16} />
+            </a>
+
+            <a
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="X"
+              className="hover:text-[#E5A000] transition"
+            >
+              <FaXTwitter size={16} />
+            </a>
+
+            <a
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Instagram"
+              className="hover:text-[#E5A000] transition"
+            >
+              <FaInstagram size={17} />
+            </a>
+
+            <a
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="LinkedIn"
+              className="hover:text-[#E5A000] transition"
+            >
+              <FaLinkedinIn size={16} />
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const Navbar = () => {
   const pathname = usePathname();
@@ -12,13 +109,14 @@ const Navbar = () => {
   const [openDropdown, setOpenDropdown] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
 
+  // MAIN NAVIGATION ITEMS
   const userMenuItems = [
     { id: "/", label: "Home" },
     { id: "/about", label: "About" },
     { id: "/contact", label: "Contact" },
   ];
 
-  // Classes Dropdown Items
+  // CLASSES DROPDOWN ITEMS
   const academicItems = [
     { id: "/academics/kg", label: "KG" },
     { id: "/academics/primary", label: "Primary" },
@@ -28,17 +126,20 @@ const Navbar = () => {
 
   const isAcademicActive = pathname.startsWith("/academics");
 
+  // CLOSE MENU WHEN ROUTE CHANGES
   useEffect(() => {
     setMobileMenu(false);
     setOpenDropdown(false);
   }, [pathname]);
 
+  // NAVIGATION FUNCTION
   const navigate = (path) => {
     router.push(path);
     setMobileMenu(false);
     setOpenDropdown(false);
   };
 
+  // NAVIGATION STYLING
   const navClass = (active) =>
     `px-4 py-2.5 rounded-lg text-sm font-semibold transition-all duration-300 ${
       active
@@ -48,8 +149,12 @@ const Navbar = () => {
 
   return (
     <header className="fixed top-0 left-0 w-full z-50 bg-white shadow-md border-b-[3px] border-[#E5A000]">
+      {/* TOP CONTACT BAR */}
+      <TopBar />
+
+      {/* MAIN NAVBAR */}
       <div className="max-w-[1400px] mx-auto px-3 sm:px-5 lg:px-8">
-        <div className="h-[76px] md:h-[84px] flex items-center justify-between">
+        <div className="h-[70px] md:h-[84px] flex items-center justify-between">
           {/* LOGO AND BRANDING */}
           <div
             onClick={() => navigate("/")}
@@ -99,7 +204,7 @@ const Navbar = () => {
                 )}`}
                 aria-expanded={openDropdown}
               >
-                Academics
+                Classes
                 <ChevronDown
                   size={16}
                   className={`transition-transform duration-300 ${
@@ -137,7 +242,7 @@ const Navbar = () => {
               )}
             </div>
 
-            {/* FEES LAST */}
+            {/* FEES */}
             <button
               onClick={() => navigate("/fees")}
               className={`px-5 py-2.5 rounded-lg text-sm font-bold transition-all duration-300 ${
@@ -168,7 +273,7 @@ const Navbar = () => {
       {/* MOBILE NAVIGATION */}
       {mobileMenu && (
         <div className="lg:hidden absolute top-full left-0 w-full bg-white shadow-xl border-t border-gray-100">
-          <nav className="flex flex-col p-4 gap-2 max-h-[calc(100vh-76px)] overflow-y-auto">
+          <nav className="flex flex-col p-4 gap-2 max-h-[calc(100vh-120px)] overflow-y-auto">
             {userMenuItems.map((item) => (
               <button
                 key={item.id}
