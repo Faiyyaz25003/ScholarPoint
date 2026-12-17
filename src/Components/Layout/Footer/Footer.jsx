@@ -125,7 +125,7 @@ export default function ScholarPointFooter() {
   }
 
   return (
-    <footer className="relative isolate overflow-hidden bg-[#061d49] text-white">
+    <footer className="relative isolate overflow-hidden bg-[#082B4C] text-white">
       {/* Decorative curved top edge */}
       <div className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-40 w-[115%] -translate-x-1/2 rounded-[50%] border-t-[14px] border-[#ffc400]" />
 
