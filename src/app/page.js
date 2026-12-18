@@ -408,7 +408,7 @@ export default function Page() {
             Admissions Open for KG to 10<sup className="text-xs sm:text-sm">th</sup> Class – Enroll Today!
           </div>
           <p className="mt-4 text-center text-xs text-white/60">
-            © {new Date().getFullYear()} Scholar Point. All rights reserved.
+            © 2026 Scholar Point. All rights reserved.
           </p>
         </div>
       </footer>
