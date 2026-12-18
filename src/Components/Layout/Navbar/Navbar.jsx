@@ -1,106 +1,160 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { ChevronDown, Menu, X, GraduationCap } from "lucide-react";
 
+const userMenuItems = [
+  { id: "/", label: "Home" },
+  { id: "/about", label: "About" },
+  { id: "/gallery", label: "Gallery" },
+  { id: "/contact", label: "Contact" },
+];
+
+const academicItems = [
+  { id: "/academics/kg", label: "KG" },
+  { id: "/academics/primary", label: "Primary" },
+  { id: "/academics/secondary", label: "Secondary" },
+  { id: "/academics/ssc", label: "SSC" },
+];
+
 const Navbar = () => {
   const pathname = usePathname();
-  const router = useRouter();
 
-  const [openDropdown, setOpenDropdown] = useState(false);
+  const [openDropdown, setOpenDropdown] = useState(false); // desktop
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [mobileClasses, setMobileClasses] = useState(false); // mobile
+  const [scrolled, setScrolled] = useState(false);
 
-  // Main Navigation Items
-  const userMenuItems = [
-    { id: "/", label: "Home" },
-    { id: "/about", label: "About" },
-    { id: "/gallery", label: "Gallery" },
-    { id: "/contact", label: "Contact" },
-  ];
-
-  // Classes Dropdown Items
-  const academicItems = [
-    { id: "/academics/kg", label: "KG" },
-    { id: "/academics/primary", label: "Primary" },
-    { id: "/academics/secondary", label: "Secondary" },
-    { id: "/academics/ssc", label: "SSC" },
-  ];
+  const dropdownRef = useRef(null);
 
   const isAcademicActive = pathname.startsWith("/academics");
 
+  // Close everything on route change
   useEffect(() => {
     setMobileMenu(false);
+    setMobileClasses(false);
     setOpenDropdown(false);
   }, [pathname]);
 
-  const navigate = (path) => {
-    router.push(path);
-    setMobileMenu(false);
-    setOpenDropdown(false);
-  };
+  // Shrink + shadow after scrolling
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 10);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
-  const navClass = (active) =>
-    `px-4 py-2.5 rounded-lg text-sm font-semibold transition-all duration-300 ${
-      active
-        ? "bg-[#082B4C] text-white shadow-md"
-        : "text-[#082B4C] hover:bg-[#FFF4D6] hover:text-[#B77900]"
-    }`;
+  // Close desktop dropdown on outside click / Escape
+  useEffect(() => {
+    const onClick = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setOpenDropdown(false);
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setOpenDropdown(false);
+        setMobileMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  // Desktop link style: text link with gold underline indicator
+  const linkClass = (active) =>
+    `relative px-3.5 py-2 text-sm font-semibold tracking-wide transition-colors duration-200 rounded-md
+     focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A000]
+     after:absolute after:left-3.5 after:right-3.5 after:-bottom-0.5 after:h-[2px] after:rounded-full after:bg-[#E5A000]
+     after:origin-left after:transition-transform after:duration-300
+     ${
+       active
+         ? "text-[#082B4C] after:scale-x-100"
+         : "text-[#082B4C]/75 hover:text-[#082B4C] after:scale-x-0 hover:after:scale-x-100"
+     }`;
 
   return (
-    <header className="relative w-full bg-white shadow-md border-b-[3px] border-[#E5A000]">
-      <div className="max-w-[1400px] mx-auto px-3 sm:px-5 lg:px-8">
-        <div className="h-[70px] md:h-[84px] flex items-center justify-between">
+    <header
+      className={`sticky top-0 z-40 w-full border-b-[3px] border-[#E5A000] transition-all duration-300 ${
+        scrolled
+          ? "bg-white/90 shadow-lg backdrop-blur-md"
+          : "bg-white shadow-sm"
+      }`}
+    >
+      <div className="mx-auto max-w-[1400px] px-3 sm:px-5 lg:px-8">
+        <div
+          className={`flex items-center justify-between transition-all duration-300 ${
+            scrolled ? "h-[62px] md:h-[70px]" : "h-[70px] md:h-[84px]"
+          }`}
+        >
           {/* LOGO */}
-          <div
-            onClick={() => navigate("/")}
-            className="flex items-center gap-2 sm:gap-3 cursor-pointer shrink-0"
+          <Link
+            href="/"
+            className="flex shrink-0 items-center gap-2 sm:gap-3"
+            aria-label="Scholar Point - Home"
           >
-            <div className="relative w-[48px] h-[48px] sm:w-[58px] sm:h-[58px] md:w-[68px] md:h-[68px] shrink-0">
+            <div
+              className={`relative shrink-0 transition-all duration-300 ${
+                scrolled
+                  ? "h-[42px] w-[42px] sm:h-[48px] sm:w-[48px] md:h-[56px] md:w-[56px]"
+                  : "h-[48px] w-[48px] sm:h-[58px] sm:w-[58px] md:h-[68px] md:w-[68px]"
+              }`}
+            >
               <Image
                 src="/logo.png"
-                alt="Scholart Point Logo"
+                alt="Scholar Point Logo"
                 width={150}
                 height={150}
                 priority
-                className="w-full h-full object-contain"
+                className="h-full w-full object-contain"
                 sizes="(max-width: 640px) 48px, (max-width: 768px) 58px, 68px"
               />
             </div>
 
             <div className="flex flex-col leading-tight">
-              <h1 className="text-[17px] sm:text-xl md:text-2xl font-extrabold text-[#082B4C] tracking-tight whitespace-nowrap">
+              <span className="whitespace-nowrap text-[17px] font-extrabold tracking-tight text-[#082B4C] sm:text-xl md:text-2xl">
                 Scholar <span className="text-[#E5A000]">Point</span>
-              </h1>
+              </span>
 
-              <p className="text-[7px] sm:text-[9px] md:text-[10px] font-bold tracking-[1.3px] sm:tracking-[2px] text-gray-500 uppercase mt-1 whitespace-nowrap">
+              <span className="mt-1 whitespace-nowrap text-[7px] font-bold uppercase tracking-[1.3px] text-gray-500 sm:text-[9px] sm:tracking-[2px] md:text-[10px]">
                 Learn • Grow • Succeed
-              </p>
+              </span>
             </div>
-          </div>
+          </Link>
 
           {/* DESKTOP NAVIGATION */}
-          <nav className="hidden lg:flex items-center gap-1 xl:gap-2">
+          <nav
+            className="hidden items-center gap-1 lg:flex xl:gap-2"
+            aria-label="Main navigation"
+          >
             {userMenuItems.map((item) => (
-              <button
+              <Link
                 key={item.id}
-                onClick={() => navigate(item.id)}
-                className={navClass(pathname === item.id)}
+                href={item.id}
+                aria-current={pathname === item.id ? "page" : undefined}
+                className={linkClass(pathname === item.id)}
               >
                 {item.label}
-              </button>
+              </Link>
             ))}
 
             {/* CLASSES DROPDOWN */}
-            <div className="relative">
+            <div className="relative" ref={dropdownRef}>
               <button
-                onClick={() => setOpenDropdown(!openDropdown)}
-                className={`flex items-center gap-2 ${navClass(
+                onClick={() => setOpenDropdown((v) => !v)}
+                className={`flex items-center gap-1.5 ${linkClass(
                   isAcademicActive || openDropdown,
                 )}`}
                 aria-expanded={openDropdown}
+                aria-haspopup="true"
               >
                 Classes
                 <ChevronDown
@@ -112,28 +166,28 @@ const Navbar = () => {
               </button>
 
               {openDropdown && (
-                <div className="absolute top-full right-0 pt-3 w-60 z-50">
-                  <div className="bg-white rounded-xl shadow-xl border border-[#E5A000]/40 overflow-hidden py-2">
-                    <div className="px-4 py-3 border-b border-gray-100 flex items-center gap-2">
+                <div className="absolute right-0 top-full z-50 w-60 pt-3">
+                  <div className="overflow-hidden rounded-xl border border-[#E5A000]/40 bg-white py-2 shadow-2xl">
+                    <div className="flex items-center gap-2 border-b border-gray-100 bg-[#FFF8E8] px-4 py-3">
                       <GraduationCap size={18} className="text-[#E5A000]" />
-
-                      <span className="text-xs font-bold text-[#082B4C] uppercase tracking-wider">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#082B4C]">
                         Our Classes
                       </span>
                     </div>
 
                     {academicItems.map((item) => (
-                      <button
+                      <Link
                         key={item.id}
-                        onClick={() => navigate(item.id)}
-                        className={`w-full text-left px-5 py-3 text-sm font-medium border-l-[3px] transition-all duration-200 ${
+                        href={item.id}
+                        aria-current={pathname === item.id ? "page" : undefined}
+                        className={`block w-full border-l-[3px] px-5 py-3 text-sm font-medium transition-all duration-200 ${
                           pathname === item.id
-                            ? "bg-[#FFF4D6] text-[#082B4C] border-[#E5A000]"
-                            : "text-gray-700 border-transparent hover:bg-[#FFF8E8] hover:text-[#B77900] hover:border-[#E5A000]"
+                            ? "border-[#E5A000] bg-[#FFF4D6] text-[#082B4C]"
+                            : "border-transparent text-gray-700 hover:border-[#E5A000] hover:bg-[#FFF8E8] hover:text-[#B77900]"
                         }`}
                       >
                         {item.label}
-                      </button>
+                      </Link>
                     ))}
                   </div>
                 </div>
@@ -141,25 +195,22 @@ const Navbar = () => {
             </div>
 
             {/* ENROLL NOW */}
-            <button
-              onClick={() => navigate("/enroll")}
-              className={`px-5 py-2.5 rounded-lg text-sm font-bold transition-all duration-300 ${
+            <Link
+              href="/enroll"
+              className={`ml-2 rounded-lg px-6 py-2.5 text-sm font-bold shadow-sm transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#082B4C] focus-visible:ring-offset-2 ${
                 pathname === "/enroll"
-                  ? "bg-[#082B4C] text-white shadow-md"
-                  : "bg-[#E5A000] text-[#082B4C] hover:bg-[#082B4C] hover:text-white"
+                  ? "bg-[#082B4C] text-white"
+                  : "bg-[#E5A000] text-[#082B4C] hover:bg-[#082B4C] hover:text-white hover:shadow-md"
               }`}
             >
               Enroll Now
-            </button>
+            </Link>
           </nav>
 
           {/* MOBILE MENU BUTTON */}
           <button
-            onClick={() => {
-              setMobileMenu(!mobileMenu);
-              setOpenDropdown(false);
-            }}
-            className="lg:hidden flex items-center justify-center w-10 h-10 rounded-lg bg-[#082B4C] text-white hover:bg-[#E5A000] hover:text-[#082B4C] transition-all"
+            onClick={() => setMobileMenu((v) => !v)}
+            className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#082B4C] text-white transition-all hover:bg-[#E5A000] hover:text-[#082B4C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A000] lg:hidden"
             aria-label="Toggle navigation menu"
             aria-expanded={mobileMenu}
           >
@@ -170,79 +221,84 @@ const Navbar = () => {
 
       {/* MOBILE NAVIGATION */}
       {mobileMenu && (
-        <div className="lg:hidden absolute top-full left-0 w-full bg-white shadow-xl border-t border-gray-100 z-50">
-          <nav className="flex flex-col p-4 gap-2 max-h-[calc(100vh-100px)] overflow-y-auto">
+        <div className="absolute left-0 top-full z-50 w-full border-t border-gray-100 bg-white shadow-xl lg:hidden">
+          <nav
+            className="flex max-h-[calc(100vh-90px)] flex-col gap-1.5 overflow-y-auto p-4"
+            aria-label="Mobile navigation"
+          >
             {userMenuItems.map((item) => (
-              <button
+              <Link
                 key={item.id}
-                onClick={() => navigate(item.id)}
-                className={`w-full text-left px-4 py-3 rounded-lg text-sm font-semibold transition-all ${
+                href={item.id}
+                aria-current={pathname === item.id ? "page" : undefined}
+                className={`w-full rounded-lg border-l-4 px-4 py-3 text-sm font-semibold transition-all ${
                   pathname === item.id
-                    ? "bg-[#082B4C] text-white"
-                    : "text-[#082B4C] hover:bg-[#FFF4D6]"
+                    ? "border-[#E5A000] bg-[#FFF4D6] text-[#082B4C]"
+                    : "border-transparent text-[#082B4C] hover:bg-[#FFF8E8]"
                 }`}
               >
                 {item.label}
-              </button>
+              </Link>
             ))}
 
             {/* MOBILE CLASSES */}
-            <div className="rounded-lg overflow-hidden">
+            <div className="overflow-hidden rounded-lg">
               <button
-                onClick={() => setOpenDropdown(!openDropdown)}
-                className={`w-full flex items-center justify-between px-4 py-3 text-sm font-semibold rounded-lg ${
-                  isAcademicActive || openDropdown
-                    ? "bg-[#082B4C] text-white"
-                    : "text-[#082B4C] hover:bg-[#FFF4D6]"
+                onClick={() => setMobileClasses((v) => !v)}
+                className={`flex w-full items-center justify-between rounded-lg border-l-4 px-4 py-3 text-sm font-semibold transition-all ${
+                  isAcademicActive || mobileClasses
+                    ? "border-[#E5A000] bg-[#FFF4D6] text-[#082B4C]"
+                    : "border-transparent text-[#082B4C] hover:bg-[#FFF8E8]"
                 }`}
-                aria-expanded={openDropdown}
+                aria-expanded={mobileClasses}
               >
                 <span className="flex items-center gap-2">
-                  <GraduationCap size={18} />
+                  <GraduationCap size={18} className="text-[#E5A000]" />
                   Classes
                 </span>
 
                 <ChevronDown
                   size={18}
                   className={`transition-transform ${
-                    openDropdown ? "rotate-180" : ""
+                    mobileClasses ? "rotate-180" : ""
                   }`}
                 />
               </button>
 
-              {openDropdown && (
-                <div className="bg-[#FFF8E8] mt-1 rounded-lg p-2">
+              {mobileClasses && (
+                <div className="mt-1 rounded-lg bg-[#FFF8E8] p-2">
                   {academicItems.map((item) => (
-                    <button
+                    <Link
                       key={item.id}
-                      onClick={() => navigate(item.id)}
-                      className={`w-full text-left px-5 py-3 text-sm rounded-md transition-all ${
+                      href={item.id}
+                      aria-current={pathname === item.id ? "page" : undefined}
+                      className={`block w-full rounded-md px-5 py-3 text-sm transition-all ${
                         pathname === item.id
-                          ? "bg-[#E5A000] text-[#082B4C] font-bold"
+                          ? "bg-[#E5A000] font-bold text-[#082B4C]"
                           : "text-[#082B4C] hover:bg-[#FFE6A3]"
                       }`}
                     >
                       {item.label}
-                    </button>
+                    </Link>
                   ))}
                 </div>
               )}
             </div>
 
             {/* MOBILE ENROLL NOW */}
-            <button
-              onClick={() => navigate("/enroll")}
-              className={`w-full text-left px-4 py-3 rounded-lg text-sm font-bold transition-all ${
+            <Link
+              href="/enroll"
+              className={`mt-2 block w-full rounded-lg px-4 py-3 text-center text-sm font-bold transition-all ${
                 pathname === "/enroll"
                   ? "bg-[#082B4C] text-white"
                   : "bg-[#E5A000] text-[#082B4C] hover:bg-[#082B4C] hover:text-white"
               }`}
             >
               Enroll Now
-            </button>
+            </Link>
 
-            <div className="border-t border-gray-200 mt-2 pt-4 text-center">
-              <p className="text-xs text-gray-500 font-medium">
+            <div className="mt-2 border-t border-gray-200 pt-4 text-center">
+              <p className="text-xs font-medium text-gray-500">
                 Learn • Grow • Succeed
               </p>
             </div>
