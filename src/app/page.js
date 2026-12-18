@@ -356,62 +356,47 @@ export default function Page() {
       </section>
 
       {/* Footer / contact */}
-      <footer id="contact" className="bg-[#0a2a5e] text-white">
-        <div className="mx-auto grid max-w-7xl gap-8 px-5 pb-6 pt-10 md:grid-cols-[1.4fr_1fr_1fr]">
-          <div className="flex gap-4">
-            <MapPin className="mt-1 h-10 w-10 shrink-0 text-[#ffc41f]" fill="currentColor" />
-            <div>
-              <h3 className="mb-2 inline-block rounded-full bg-[#ffc41f] px-5 py-1 text-sm font-bold text-[#0a2a5e]">
-                Our Address
-              </h3>
-              <p className="text-sm leading-6 text-white/95">
-                Sankar Nagar Rahiwashi Sangh, Andheri - Ghatkopar Link Rd, Near Shiv Prabha Society, Badridham Welfare Society, Milind Nagar, Asalpha, Mumbai, Maharashtra 400084.
-              </p>
-            </div>
-          </div>
+     
+<footer id="contact" className="relative overflow-hidden bg-gradient-to-br  text-white">
 
-          <div className="flex gap-4 md:border-l md:border-white/30 md:pl-6">
-            <Phone className="mt-1 h-9 w-9 shrink-0 text-[#ffc41f]" fill="currentColor" />
-            <div>
-              <h3 className="mb-2 inline-block rounded-full bg-[#ffc41f] px-5 py-1 text-sm font-bold text-[#0a2a5e]">
-                Contact Us
-              </h3>
-              <p className="text-xl font-bold leading-snug">
-                <a href="tel:8591307228" className="block hover:text-[#ffc41f]">8591307228</a>
-                <a href="tel:9372381936" className="block hover:text-[#ffc41f]">9372381936</a>
-              </p>
-              <a
-                href="https://wa.me/918591307228"
-                className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#ffc41f] px-4 py-1.5 text-sm font-semibold text-[#ffc41f] transition hover:bg-[#ffc41f] hover:text-[#0a2a5e]"
-              >
-                <MessageCircle className="h-4 w-4" /> WhatsApp Us
-              </a>
-            </div>
-          </div>
+  {/* Decorative Background */}
+  <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-blue-400/10 blur-3xl" />
+  <div className="pointer-events-none absolute -bottom-20 -left-20 h-72 w-72 rounded-full bg-yellow-400/10 blur-3xl" />
 
-          <div className="flex gap-4 md:border-l md:border-white/30 md:pl-6">
-            <Mail className="mt-1 h-9 w-9 shrink-0 text-[#ffc41f]" />
-            <div>
-              <h3 className="mb-2 inline-block rounded-full bg-[#ffc41f] px-5 py-1 text-sm font-bold text-[#0a2a5e]">
-                Email Us
-              </h3>
-              <a href="mailto:scholarpoint2015@gmail.com" className="block break-all text-sm font-medium hover:text-[#ffc41f]">
-                scholarpoint2015@gmail.com
-              </a>
-            </div>
-          </div>
+  <div className="relative mx-auto max-w-7xl px-5 py-12">
+
+
+    {/* Admission Banner */}
+    <div className="my-9 flex flex-col items-center justify-between gap-5 rounded-2xl border border-yellow-300/30 bg-gradient-to-r from-[#ffc41f] to-[#ffda62] px-6 py-7 text-center shadow-xl sm:flex-row sm:text-left">
+
+      <div className="flex items-center gap-4">
+        <div className="hidden rounded-full bg-[#0a2a5e] p-3 text-white sm:block">
+          <GraduationCap className="h-9 w-9" />
         </div>
 
-        <div className="mx-auto max-w-7xl px-5 pb-6">
-          <div className="flex items-center justify-center gap-3 rounded-full bg-[#ffc41f] px-4 py-3 text-center text-base font-extrabold text-[#0a2a5e] shadow-lg sm:text-2xl">
-            <GraduationCap className="hidden h-8 w-8 sm:block" />
-            Admissions Open for KG to 10<sup className="text-xs sm:text-sm">th</sup> Class – Enroll Today!
-          </div>
-          <p className="mt-4 text-center text-xs text-white/60">
-            © 2026 Scholar Point. All rights reserved.
+        <div>
+          <h3 className="text-xl font-extrabold text-[#0a2a5e] sm:text-2xl">
+            Admissions Open!
+          </h3>
+          <p className="mt-1 text-sm font-semibold text-[#0a2a5e]/80 sm:text-base">
+            KG to 10th Class – Enroll Today!
           </p>
         </div>
-      </footer>
+      </div>
+
+      <a
+        href="/admission"
+        className="inline-flex items-center justify-center rounded-full bg-[#0a2a5e] px-7 py-3 text-sm font-bold text-white shadow-md transition hover:-translate-y-1 hover:bg-[#123f80]"
+      >
+        Apply Now →
+      </a>
+
+    </div>
+
+
+  </div>
+</footer>
+
     </main>
   );
 }
