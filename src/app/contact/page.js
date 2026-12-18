@@ -1,4 +1,5 @@
-import { Contact } from 'lucide-react'
+
+import Contact from '@/Components/Contact/Contact'
 import React from 'react'
 
 const page = () => {
