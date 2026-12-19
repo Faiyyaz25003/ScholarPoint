@@ -183,7 +183,7 @@ export default function KG() {
               </span>
             </div>
             <a
-              href="#admission"
+              href="/contact"
               className="mt-7 inline-flex rounded-full bg-red-600 px-7 py-3 text-lg font-black text-white shadow-lg transition hover:scale-105 hover:bg-red-700"
             >
               Enquire for Admission →
@@ -373,25 +373,13 @@ export default function KG() {
             </div>
           </div>
           <a
-            href="tel:8591307228"
+            href="/contact"
             className="rounded-full border-4 border-white bg-red-600 px-8 py-4 text-xl font-black shadow-lg transition hover:scale-105 hover:bg-red-700"
           >
             Enquire Today →
           </a>
         </div>
       </section>
-
-      <footer className="bg-[#061638] px-4 py-5 text-center text-sm text-white">
-        <p className="font-bold">
-          Scholar Point · Learn Today, Brighter Tomorrow
-        </p>
-        <p className="mt-1 text-white/80">
-          Asalpha, Ghatkopar West, Mumbai – 400084
-        </p>
-        <p className="mt-2 font-bold">
-          8591307228 · 9372381936 · scholarpoint2015@gmail.com
-        </p>
-      </footer>
     </main>
   );
 }
