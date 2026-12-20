@@ -355,48 +355,33 @@ export default function Page() {
         </div>
       </section>
 
-      {/* Footer / contact */}
-     
-<footer id="contact" className="relative overflow-hidden bg-gradient-to-br  text-white">
-
-  {/* Decorative Background */}
-  <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-blue-400/10 blur-3xl" />
-  <div className="pointer-events-none absolute -bottom-20 -left-20 h-72 w-72 rounded-full bg-yellow-400/10 blur-3xl" />
-
-  <div className="relative mx-auto max-w-7xl px-5 py-12">
-
-
     {/* Admission Banner */}
-    <div className="my-9 flex flex-col items-center justify-between gap-5 rounded-2xl border border-yellow-300/30 bg-gradient-to-r from-[#ffc41f] to-[#ffda62] px-6 py-7 text-center shadow-xl sm:flex-row sm:text-left">
+<section className="mx-3 mb-3 overflow-hidden rounded-3xl bg-[#ffc41f] sm:mx-6">
+  <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 px-6 py-10 text-center md:flex-row md:text-left">
+    <div>
+      <h2 className="text-3xl font-black text-[#0a2a5e] md:text-4xl">
+        Admissions <span className="text-red-600">Open!</span>
+      </h2>
 
-      <div className="flex items-center gap-4">
-        <div className="hidden rounded-full bg-[#0a2a5e] p-3 text-white sm:block">
-          <GraduationCap className="h-9 w-9" />
-        </div>
-
-        <div>
-          <h3 className="text-xl font-extrabold text-[#0a2a5e] sm:text-2xl">
-            Admissions Open!
-          </h3>
-          <p className="mt-1 text-sm font-semibold text-[#0a2a5e]/80 sm:text-base">
-            KG to 10th Class – Enroll Today!
-          </p>
-        </div>
-      </div>
-
-      <a
-        href="/admission"
-        className="inline-flex items-center justify-center rounded-full bg-[#0a2a5e] px-7 py-3 text-sm font-bold text-white shadow-md transition hover:-translate-y-1 hover:bg-[#123f80]"
-      >
-        Apply Now →
-      </a>
-
+      <p className="mt-2 font-medium text-[#0a2a5e]/80">
+        KG to 10th Class – Enroll Today!
+      </p>
     </div>
 
-
+    <div className="relative">
+      <span className="absolute inset-0 animate-ping rounded-full bg-[#0a2a5e] opacity-30" />
+      <a
+        href="/contact"
+        className="group relative inline-flex items-center gap-2 rounded-full bg-[#0a2a5e] px-8 py-4 font-black text-white shadow-lg transition duration-300 hover:scale-110 hover:bg-[#071d4b]"
+      >
+        Enquire Today
+        <span className="transition-transform duration-300 group-hover:translate-x-2">
+          →
+        </span>
+      </a>
+    </div>
   </div>
-</footer>
-
+</section>
     </main>
   );
 }

@@ -356,28 +356,60 @@ export default function KG() {
         </div>
       </section>
 
-      {/* Admission CTA */}
       <section
         id="admission"
-        className="relative overflow-hidden bg-[#071d4b] px-4 py-10 text-white"
+        className="relative mx-3 mb-3 overflow-hidden rounded-3xl bg-[#ffc41f] px-4 py-12 text-[#0a2a5e] shadow-xl sm:mx-6"
       >
-        <div className="absolute -left-20 -top-24 h-64 w-64 rounded-full border-[16px] border-yellow-400" />
-        <div className="relative mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 text-center md:flex-row md:text-left">
-          <div className="flex items-center gap-4">
-            <span className="text-5xl">📣</span>
+        {/* Subtle decorative rings */}
+        <div className="absolute -left-20 -top-24 h-64 w-64 rounded-full border-[14px] border-white/40" />
+        <div className="absolute -bottom-20 -right-16 h-56 w-56 rounded-full border-[12px] border-[#0a2a5e]/10" />
+
+        <div className="relative mx-auto flex max-w-7xl flex-col items-center justify-between gap-8 text-center md:flex-row md:text-left">
+          {/* Left content */}
+          <div className="flex flex-col items-center gap-5 sm:flex-row">
+            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full border border-[#0a2a5e]/30 bg-white/40 text-4xl backdrop-blur">
+              📣
+            </div>
+
             <div>
-              <p className="text-3xl font-black italic sm:text-4xl">
-                Admissions <span className="text-yellow-400">Open</span>
+              <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#0a2a5e]/80">
+                Enrolment for the New Academic Year
               </p>
-              <p className="mt-1 text-lg font-bold">Jr KG &amp; Sr KG</p>
+
+              <p className="mt-2 text-3xl font-extrabold leading-tight sm:text-4xl">
+                Admissions <span className="text-red-600">Open</span>
+              </p>
+
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+                <span className="rounded-full border border-[#0a2a5e]/40 bg-white/50 px-5 py-1.5 text-base font-semibold">
+                  Jr KG
+                </span>
+                <span className="text-lg font-bold">&amp;</span>
+                <span className="rounded-full border border-[#0a2a5e]/40 bg-white/50 px-5 py-1.5 text-base font-semibold">
+                  Sr KG
+                </span>
+              </div>
+
+              <p className="mt-3 text-sm font-medium text-[#0a2a5e]/80 sm:text-base">
+                Limited seats available. Visit us or contact the school office
+                for details.
+              </p>
             </div>
           </div>
-          <a
-            href="/contact"
-            className="rounded-full border-4 border-white bg-red-600 px-8 py-4 text-xl font-black shadow-lg transition hover:scale-105 hover:bg-red-700"
-          >
-            Enquire Today →
-          </a>
+
+          {/* CTA */}
+          <div className="relative">
+            <span className="absolute inset-0 animate-ping rounded-full bg-[#0a2a5e] opacity-30" />
+            <a
+              href="/contact"
+              className="group relative inline-flex items-center gap-2 rounded-full border-4 border-white bg-[#0a2a5e] px-9 py-4 text-xl font-black text-white shadow-[0_10px_30px_rgba(10,42,94,0.5)] transition duration-300 hover:scale-110 hover:bg-[#071d4b]"
+            >
+              Enquire Today
+              <span className="transition-transform duration-300 group-hover:translate-x-2">
+                →
+              </span>
+            </a>
+          </div>
         </div>
       </section>
     </main>

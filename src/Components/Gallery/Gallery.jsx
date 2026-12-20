@@ -247,24 +247,30 @@ export default function GalleryPage() {
       </section>
 
       {/* BOTTOM BANNER */}
-      <section className="mb-3 overflow-hidden bg-[#071d49]">
+      <section className="mx-3 mb-3 overflow-hidden rounded-3xl bg-[#ffc41f] sm:mx-6">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 px-6 py-10 text-center md:flex-row md:text-left">
           <div>
-            <h2 className="text-3xl font-black text-white md:text-4xl">
-              Explore. Learn. <span className="text-yellow-400">Achieve.</span>
+            <h2 className="text-3xl font-black text-[#0a2a5e] md:text-4xl">
+              Explore. Learn. <span className="text-red-600">Achieve.</span>
             </h2>
 
-            <p className="mt-2 text-blue-100">
+            <p className="mt-2 font-medium text-[#0a2a5e]/80">
               A glimpse of our classes, learning resources & student activities.
             </p>
           </div>
 
-          <a
-            href="/contact"
-            className="rounded-full bg-yellow-400 px-8 py-4 font-black text-[#071d49] shadow-lg transition hover:scale-105 hover:bg-white"
-          >
-            Enquire Today →
-          </a>
+          <div className="relative">
+            <span className="absolute inset-0 animate-ping rounded-full bg-[#0a2a5e] opacity-30" />
+            <a
+              href="/contact"
+              className="group relative inline-flex items-center gap-2 rounded-full bg-[#0a2a5e] px-8 py-4 font-black text-white shadow-lg transition duration-300 hover:scale-110 hover:bg-[#071d4b]"
+            >
+              Enquire Today
+              <span className="transition-transform duration-300 group-hover:translate-x-2">
+                →
+              </span>
+            </a>
+          </div>
         </div>
       </section>
 
