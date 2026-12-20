@@ -196,7 +196,7 @@ const Navbar = () => {
 
             {/* ENROLL NOW */}
             <Link
-              href="/enroll"
+              href="/contact"
               className={`ml-2 rounded-lg px-6 py-2.5 text-sm font-bold shadow-sm transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#082B4C] focus-visible:ring-offset-2 ${
                 pathname === "/enroll"
                   ? "bg-[#082B4C] text-white"
