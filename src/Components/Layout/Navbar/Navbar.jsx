@@ -12,6 +12,7 @@ const userMenuItems = [
   { id: "/about", label: "About" },
   { id: "/gallery", label: "Gallery" },
   { id: "/contact", label: "Contact" },
+   { id: "/enquiryForm", label: "Enquiry Form" },
 ];
 
 const academicItems = [
