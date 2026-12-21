@@ -409,8 +409,14 @@ export default function Contact() {
             </div>
             <div className="space-y-3 p-4">
               {[
-                ["Mon – Fri", "6:00 AM – 11:00 PM"],
-                ["Sat – Sun", "6:00 AM – 10:00 PM"],
+                ["Monday", "9:00 AM – 7:00 PM"],
+                ["Tuesday", "9:00 AM – 7:00 PM"],
+                ["Wednesday", "9:00 AM – 7:00 PM"],
+                ["Thursday", "9:00 AM – 7:00 PM"],
+                ["Friday", "9:00 AM – 7:00 PM"],
+                ["Saturday", "9:00 AM – 7:00 PM"],
+                ["Sunday", "11:00 AM – 1:00 PM"],
+               
               ].map(([days, hours]) => (
                 <div
                   key={days}
