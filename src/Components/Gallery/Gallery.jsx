@@ -247,32 +247,36 @@ export default function GalleryPage() {
       </section>
 
       {/* BOTTOM BANNER */}
-      <section className="mx-3 mb-3 overflow-hidden rounded-3xl bg-[#ffc41f] sm:mx-6">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 px-6 py-10 text-center md:flex-row md:text-left">
-          <div>
-            <h2 className="text-3xl font-black text-[#0a2a5e] md:text-4xl">
-              Explore. Learn. <span className="text-red-600">Achieve.</span>
-            </h2>
 
-            <p className="mt-2 font-medium text-[#0a2a5e]/80">
-              A glimpse of our classes, learning resources & student activities.
-            </p>
-          </div>
 
-          <div className="relative">
-            <span className="absolute inset-0 animate-ping rounded-full bg-[#0a2a5e] opacity-30" />
-            <a
-              href="/contact"
-              className="group relative inline-flex items-center gap-2 rounded-full bg-[#0a2a5e] px-8 py-4 font-black text-white shadow-lg transition duration-300 hover:scale-110 hover:bg-[#071d4b]"
-            >
-              Enquire Today
-              <span className="transition-transform duration-300 group-hover:translate-x-2">
-                →
-              </span>
-            </a>
-          </div>
-        </div>
-      </section>
+<section className="mx-3 mb-3 overflow-hidden rounded-2xl bg-[#ffc41f] sm:mx-6">
+  <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 py-7 text-center md:flex-row md:px-8 md:text-left">
+    <div>
+      <h2 className="text-2xl font-black text-[#0a2a5e] md:text-3xl">
+        Explore. Learn. <span className="text-red-600">Achieve.</span>
+      </h2>
+
+      <p className="mt-1 text-sm font-medium text-[#0a2a5e]/80 sm:text-base">
+        A glimpse of our classes, learning resources & student activities.
+      </p>
+    </div>
+
+    <div className="relative">
+      <span className="absolute inset-0 animate-ping rounded-full bg-[#0a2a5e] opacity-30" />
+      <a
+        href="/contact"
+        className="group relative inline-flex items-center gap-2 rounded-full bg-[#0a2a5e] px-6 py-3 text-sm font-black text-white shadow-lg transition duration-300 hover:scale-105 hover:bg-[#071d4b] sm:px-7 sm:text-base"
+      >
+        Enquire Today
+        <span className="transition-transform duration-300 group-hover:translate-x-1.5">
+          →
+        </span>
+      </a>
+    </div>
+  </div>
+</section>
+
+
 
       {/* IMAGE PREVIEW MODAL (almost full-screen) */}
       {selectedImage && (

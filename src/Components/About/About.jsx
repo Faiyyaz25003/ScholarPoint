@@ -516,23 +516,29 @@ export default function AboutPage() {
       </section>
 
       {/* CTA */}
-      <section className="bg-[#ffc41f]">
-        <div
-          className={`${CONTAINER} flex flex-col items-center justify-between gap-4 py-6 text-center md:flex-row md:text-left`}
-        >
-          <div>
-            <p className="text-xs font-bold sm:text-sm">Admissions open</p>
-            <h2 className="mt-0.5 text-xl font-extrabold sm:text-2xl">
-              Admissions Open for KG to 10<sup className="text-sm">th</sup>{" "}
-              Class
-            </h2>
+   <section className={`${CONTAINER} pb-6`}>
+        <div className="overflow-hidden rounded-2xl bg-[#ffc41f]">
+          <div className="flex flex-col items-center justify-between gap-4 px-5 py-7 text-center md:flex-row md:px-8 md:text-left">
+            <div>
+              <h2 className="text-2xl font-black text-[#0a2a5e] md:text-3xl">
+                Admissions <span className="text-red-600">Open!</span>
+              </h2>
+              <p className="mt-1 text-sm font-medium text-[#0a2a5e]/80 sm:text-base">
+                KG to 10th Class – Enroll Today!
+              </p>
+            </div>
+
+            <div className="relative">
+              <span className="absolute inset-0 animate-ping rounded-full bg-[#0a2a5e] opacity-30" />
+              <a
+                href="/contact"
+                className="group relative inline-flex items-center gap-2 rounded-full bg-[#0a2a5e] px-6 py-3 text-sm font-black text-white shadow-lg transition duration-300 hover:scale-105 hover:bg-[#071d4b] sm:px-7 sm:text-base"
+              >
+                Enquire Today
+                <span className="transition-transform duration-300 group-hover:translate-x-1.5">→</span>
+              </a>
+            </div>
           </div>
-          <Link
-            href="/contact"
-            className="inline-flex items-center gap-2 rounded-full bg-[#0a2a5e] px-6 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-[#123b83]"
-          >
-            Enroll Today <ArrowRight className="h-4 w-4" />
-          </Link>
         </div>
       </section>
     </main>
