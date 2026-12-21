@@ -46,7 +46,8 @@ function Section({ title, children }) {
   return (
     <fieldset className="rounded-2xl border-2 border-[#ffe28a] bg-white/60 p-4 sm:p-5">
       <legend className="rounded-full bg-[#071F50] px-4 py-1 text-sm font-extrabold italic text-white">{title}</legend>
-      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+      {/* 2 columns on tablet, 1 column inside each half on desktop */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">{children}</div>
     </fieldset>
   );
 }
@@ -198,7 +199,7 @@ export default function EnquiryForm() {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="mx-auto max-w-2xl space-y-5 rounded-3xl border-2 border-[#ffe28a] bg-gradient-to-b from-white to-[#fff8dc] p-5 text-[#071F50] shadow-[0_3px_0_#ffe28a] sm:p-8">
+    <form onSubmit={submit} noValidate className="mx-auto max-w-5xl space-y-5 rounded-3xl border-2 border-[#ffe28a] bg-gradient-to-b from-white to-[#fff8dc] p-5 text-[#071F50] shadow-[0_3px_0_#ffe28a] sm:p-8">
       <div>
         <h2 className="text-2xl font-extrabold italic">Tuition enquiry</h2>
         <p className="mt-1 text-sm font-medium text-[#071F50]/75">
@@ -209,130 +210,138 @@ export default function EnquiryForm() {
       {/* Spam trap for Web3Forms: bots tick it, people never see it */}
       <input type="checkbox" name="botcheck" className="hidden" tabIndex={-1} autoComplete="off" />
 
-      <Section title="Student details">
-        <Field id="child" label="Student’s full name" error={errors.child}>
-          <input {...props("child")} autoComplete="off" />
-        </Field>
-        <Field id="cls" label="Class" error={errors.cls}>
-          <select {...props("cls")}>
-            <option value="">Select class</option>
-            {CLASSES.map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </Field>
-        <Field id="board" label="Board" error={errors.board}>
-          <select {...props("board")}>
-            <option value="">Select board</option>
-            {BOARDS.map((b) => <option key={b}>{b}</option>)}
-          </select>
-        </Field>
-        <Field id="medium" label="Medium" optional>
-          <select {...props("medium")}>
-            <option value="">Select medium</option>
-            {MEDIUMS.map((m) => <option key={m}>{m}</option>)}
-          </select>
-        </Field>
-        <Field id="school" label="Current school" optional>
-          <input {...props("school")} />
-        </Field>
-        <Field id="prevResult" label="Last exam result" optional>
-          <input {...props("prevResult")} placeholder="e.g. 78% / Grade A" />
-        </Field>
-      </Section>
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        {/* ---------- LEFT SIDE ---------- */}
+        <div className="space-y-5">
+          <Section title="Student details">
+            <Field id="child" label="Student’s full name" error={errors.child}>
+              <input {...props("child")} autoComplete="off" />
+            </Field>
+            <Field id="cls" label="Class" error={errors.cls}>
+              <select {...props("cls")}>
+                <option value="">Select class</option>
+                {CLASSES.map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </Field>
+            <Field id="board" label="Board" error={errors.board}>
+              <select {...props("board")}>
+                <option value="">Select board</option>
+                {BOARDS.map((b) => <option key={b}>{b}</option>)}
+              </select>
+            </Field>
+            <Field id="medium" label="Medium" optional>
+              <select {...props("medium")}>
+                <option value="">Select medium</option>
+                {MEDIUMS.map((m) => <option key={m}>{m}</option>)}
+              </select>
+            </Field>
+            <Field id="school" label="Current school" optional>
+              <input {...props("school")} />
+            </Field>
+            <Field id="prevResult" label="Last exam result" optional>
+              <input {...props("prevResult")} placeholder="e.g. 78% / Grade A" />
+            </Field>
+          </Section>
 
-      <Section title="Tuition requirements">
-        <div className="sm:col-span-2">
-          <fieldset aria-describedby={errors.subjects ? "err-subjects" : undefined}>
-            <legend className="text-xs font-bold">Subjects needed</legend>
-            <div id="subjects" tabIndex={-1} className="mt-2 flex flex-wrap gap-2 focus:outline-none">
-              {SUBJECTS.map((s) => {
-                const on = d.subjects.includes(s);
-                return (
-                  <label
-                    key={s}
-                    className={`cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-bold transition has-[:focus-visible]:outline has-[:focus-visible]:outline-4 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#FFD000] ${
-                      on
-                        ? "border-[#071F50] bg-[#071F50] text-white"
-                        : "border-[#ffe28a] bg-white text-[#071F50] hover:border-[#071F50]"
-                    } ${sending ? "pointer-events-none opacity-60" : ""}`}
-                  >
-                    <input
-                      type="checkbox"
-                      className="sr-only"
-                      checked={on}
-                      onChange={() => toggleSubject(s)}
-                      disabled={sending}
-                    />
-                    {s}
-                  </label>
-                );
-              })}
+          <Section title="Tuition requirements">
+            <div className="sm:col-span-2 lg:col-span-1">
+              <fieldset aria-describedby={errors.subjects ? "err-subjects" : undefined}>
+                <legend className="text-xs font-bold">Subjects needed</legend>
+                <div id="subjects" tabIndex={-1} className="mt-2 flex flex-wrap gap-2 focus:outline-none">
+                  {SUBJECTS.map((s) => {
+                    const on = d.subjects.includes(s);
+                    return (
+                      <label
+                        key={s}
+                        className={`cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-bold transition has-[:focus-visible]:outline has-[:focus-visible]:outline-4 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#FFD000] ${
+                          on
+                            ? "border-[#071F50] bg-[#071F50] text-white"
+                            : "border-[#ffe28a] bg-white text-[#071F50] hover:border-[#071F50]"
+                        } ${sending ? "pointer-events-none opacity-60" : ""}`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="sr-only"
+                          checked={on}
+                          onChange={() => toggleSubject(s)}
+                          disabled={sending}
+                        />
+                        {s}
+                      </label>
+                    );
+                  })}
+                </div>
+                {errors.subjects && (
+                  <span id="err-subjects" role="alert" className="mt-1 block text-xs font-bold text-[#D71920]">
+                    {errors.subjects}
+                  </span>
+                )}
+              </fieldset>
             </div>
-            {errors.subjects && (
-              <span id="err-subjects" role="alert" className="mt-1 block text-xs font-bold text-[#D71920]">
-                {errors.subjects}
-              </span>
-            )}
-          </fieldset>
+            <Field id="batch" label="Preferred batch timing" optional>
+              <select {...props("batch")}>
+                <option value="">Select timing</option>
+                {BATCHES.map((b) => <option key={b}>{b}</option>)}
+              </select>
+            </Field>
+            <Field id="budget" label="Budget" optional>
+              <input {...props("budget")} placeholder="e.g. ₹10,000 per year" />
+            </Field>
+            <label className="flex items-center gap-3 text-sm font-bold sm:col-span-2 lg:col-span-1">
+              <input type="checkbox" checked={d.demo} onChange={update("demo")} disabled={sending} className="h-5 w-5 accent-[#071F50]" />
+              I would like to attend a demo class
+            </label>
+          </Section>
         </div>
-        <Field id="batch" label="Preferred batch timing" optional>
-          <select {...props("batch")}>
-            <option value="">Select timing</option>
-            {BATCHES.map((b) => <option key={b}>{b}</option>)}
-          </select>
-        </Field>
-        <Field id="budget" label="Budget" optional>
-          <input {...props("budget")} placeholder="e.g. ₹10,000 per year" />
-        </Field>
-        <label className="flex items-center gap-3 text-sm font-bold sm:col-span-2">
-          <input type="checkbox" checked={d.demo} onChange={update("demo")} disabled={sending} className="h-5 w-5 accent-[#071F50]" />
-          I would like to attend a demo class
-        </label>
-      </Section>
 
-      <Section title="Parent / guardian">
-        <Field id="parent" label="Full name" error={errors.parent}>
-          <input {...props("parent")} autoComplete="name" />
-        </Field>
-        <Field id="relation" label="Relation with student" error={errors.relation}>
-          <select {...props("relation")}>
-            <option value="">Select</option>
-            {RELATIONS.map((r) => <option key={r}>{r}</option>)}
-          </select>
-        </Field>
-        <Field id="phone" label="Phone number" error={errors.phone}>
-          <input {...props("phone")} type="tel" inputMode="numeric" maxLength={10} placeholder="10 digits" autoComplete="tel-national" />
-        </Field>
-        <Field id="altPhone" label="Alternate phone" error={errors.altPhone} optional>
-          <input {...props("altPhone")} type="tel" inputMode="numeric" maxLength={10} placeholder="10 digits" />
-        </Field>
-        <Field id="email" label="Email" error={errors.email} optional>
-          <input {...props("email")} type="email" autoComplete="email" />
-        </Field>
-        <Field id="area" label="Area / locality" error={errors.area}>
-          <input {...props("area")} autoComplete="address-level2" />
-        </Field>
-        <Field id="callTime" label="Best time to call" optional>
-          <select {...props("callTime")}>
-            <option value="">Any time</option>
-            {CALL_TIMES.map((t) => <option key={t}>{t}</option>)}
-          </select>
-        </Field>
-        <Field id="source" label="How did you hear about us?" optional>
-          <select {...props("source")}>
-            <option value="">Select</option>
-            {SOURCES.map((s) => <option key={s}>{s}</option>)}
-          </select>
-        </Field>
-        <div className="sm:col-span-2">
-          <Field id="message" label="Anything else we should know?" optional>
-            <textarea
-              {...props("message")}
-              rows={3}
-              placeholder="e.g. weak in Maths, preparing for board exams"
-            />
-          </Field>
+        {/* ---------- RIGHT SIDE ---------- */}
+        <div>
+          <Section title="Parent / guardian">
+            <Field id="parent" label="Full name" error={errors.parent}>
+              <input {...props("parent")} autoComplete="name" />
+            </Field>
+            <Field id="relation" label="Relation with student" error={errors.relation}>
+              <select {...props("relation")}>
+                <option value="">Select</option>
+                {RELATIONS.map((r) => <option key={r}>{r}</option>)}
+              </select>
+            </Field>
+            <Field id="phone" label="Phone number" error={errors.phone}>
+              <input {...props("phone")} type="tel" inputMode="numeric" maxLength={10} placeholder="10 digits" autoComplete="tel-national" />
+            </Field>
+            <Field id="altPhone" label="Alternate phone" error={errors.altPhone} optional>
+              <input {...props("altPhone")} type="tel" inputMode="numeric" maxLength={10} placeholder="10 digits" />
+            </Field>
+            <Field id="email" label="Email" error={errors.email} optional>
+              <input {...props("email")} type="email" autoComplete="email" />
+            </Field>
+            <Field id="area" label="Area / locality" error={errors.area}>
+              <input {...props("area")} autoComplete="address-level2" />
+            </Field>
+            <Field id="callTime" label="Best time to call" optional>
+              <select {...props("callTime")}>
+                <option value="">Any time</option>
+                {CALL_TIMES.map((t) => <option key={t}>{t}</option>)}
+              </select>
+            </Field>
+            <Field id="source" label="How did you hear about us?" optional>
+              <select {...props("source")}>
+                <option value="">Select</option>
+                {SOURCES.map((s) => <option key={s}>{s}</option>)}
+              </select>
+            </Field>
+            <div className="sm:col-span-2 lg:col-span-1">
+              <Field id="message" label="Anything else we should know?" optional>
+                <textarea
+                  {...props("message")}
+                  rows={3}
+                  placeholder="e.g. weak in Maths, preparing for board exams"
+                />
+              </Field>
+            </div>
+          </Section>
         </div>
-      </Section>
+      </div>
 
       <button
         type="submit"
