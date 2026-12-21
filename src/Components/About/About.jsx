@@ -198,7 +198,7 @@ function Photo({ src, alt = "", className = "" }) {
 }
 
 /* ---------- Page ---------- */
-export default function AboutPage() {
+export default function About() {
   return (
     <main
       className={`${poppins.className} min-h-screen overflow-x-hidden bg-white text-[#0a2a5e]`}
