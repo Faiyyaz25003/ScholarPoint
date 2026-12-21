@@ -31,7 +31,7 @@ const STEPS = [
 ];
 
 const inputCls =
-  "mt-1 w-full rounded-xl border-2 border-[#ffe28a] bg-white px-4 py-2.5 text-sm font-semibold text-[#071F50] placeholder:font-normal placeholder:text-[#071F50]/50 focus:border-[#071F50] focus:outline-none disabled:opacity-60";
+  "mt-1 w-full rounded-xl border-2 border-[#ffe28a] bg-white px-3 py-2.5 text-base font-semibold sm:px-4 sm:text-sm text-[#071F50] placeholder:font-normal placeholder:text-[#071F50]/50 focus:border-[#071F50] focus:outline-none disabled:opacity-60";
 
 function Field({ id, label, error, optional, children }) {
   return (
@@ -50,7 +50,7 @@ function Field({ id, label, error, optional, children }) {
 
 function Section({ title, children }) {
   return (
-    <fieldset className="rounded-2xl border-2 border-[#ffe28a] bg-white/60 p-4 sm:p-5">
+    <fieldset className="min-w-0 rounded-2xl border-2 border-[#ffe28a] bg-white/60 p-3 sm:p-5">
       <legend className="rounded-full bg-[#071F50] px-4 py-1 text-sm font-extrabold italic text-white">{title}</legend>
       <div className="grid gap-4 sm:grid-cols-2">{children}</div>
     </fieldset>
@@ -198,7 +198,7 @@ export default function EnquiryForm() {
 
   if (sent) {
     return (
-      <div role="status" className="mx-auto my-10 max-w-2xl rounded-3xl border-2 border-[#FFD000] bg-[#fffdf5] p-8 text-center text-[#071F50] shadow-md sm:my-16">
+      <div role="status" className="mx-auto my-6 w-[calc(100%-1.5rem)] max-w-2xl rounded-3xl border-2 border-[#FFD000] bg-[#fffdf5] p-5 text-center text-[#071F50] shadow-md sm:my-12 sm:p-8 lg:my-16">
         <p className="text-xl font-extrabold">Enquiry sent</p>
         <p className="mt-2 text-sm font-medium text-[#071F50]/80">
           Thank you! We have received your details and will call you soon with batch and fee information.
@@ -217,9 +217,9 @@ export default function EnquiryForm() {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="mx-auto my-10 max-w-2xl space-y-5 rounded-3xl border-2 border-[#ffe28a] bg-gradient-to-b from-white to-[#fff8dc] p-5 text-[#071F50] shadow-[0_3px_0_#ffe28a] sm:my-16 sm:p-8">
+    <form onSubmit={submit} noValidate className="mx-auto my-6 w-[calc(100%-1.5rem)] max-w-2xl space-y-5 sm:w-[calc(100%-3rem)] lg:max-w-3xl rounded-3xl border-2 border-[#ffe28a] bg-gradient-to-b from-white to-[#fff8dc] p-4 text-[#071F50] shadow-[0_3px_0_#ffe28a] sm:my-12 sm:p-6 md:p-8 lg:my-16">
       <div>
-        <h2 className="text-2xl font-extrabold italic">Tuition enquiry</h2>
+        <h2 className="text-xl font-extrabold italic sm:text-2xl">Tuition enquiry</h2>
         <p className="mt-1 text-sm font-medium text-[#071F50]/75">
           Tell us about the student and the subjects. We will call you with batch timings and fees.
         </p>
@@ -234,7 +234,7 @@ export default function EnquiryForm() {
           <li
             key={item.title}
             aria-current={i === step ? "step" : undefined}
-            className={`border-t-4 pt-2 text-center text-xs font-bold ${
+            className={`border-t-4 pt-2 text-center text-[11px] font-bold sm:text-sm ${
               i <= step ? "border-[#071F50]" : "border-[#ffe28a] text-[#071F50]/50"
             }`}
           >
@@ -387,7 +387,7 @@ export default function EnquiryForm() {
               setStep(step - 1);
             }}
             disabled={sending}
-            className="rounded-full border-2 border-[#071F50] bg-white px-6 py-3 text-base font-extrabold disabled:opacity-70"
+            className="rounded-full border-2 border-[#071F50] bg-white px-5 py-3 text-base sm:px-8 font-extrabold disabled:opacity-70"
           >
             Back
           </button>
@@ -395,7 +395,7 @@ export default function EnquiryForm() {
         <button
           type="submit"
           disabled={sending}
-          className="flex-1 rounded-full bg-[#D71920] px-6 py-3 text-base font-extrabold text-white shadow-md transition hover:bg-[#b9151c] disabled:cursor-not-allowed disabled:opacity-70 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[#FFD000]"
+          className="flex-1 rounded-full bg-[#D71920] px-5 py-3 text-base sm:px-8 font-extrabold text-white shadow-md transition hover:bg-[#b9151c] disabled:cursor-not-allowed disabled:opacity-70 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[#FFD000]"
         >
           {sending ? "Sending…" : isLast ? "Send enquiry" : "Next"}
         </button>
@@ -409,7 +409,6 @@ export default function EnquiryForm() {
     </form>
   );
 }
-
 
 // "use client";
 
