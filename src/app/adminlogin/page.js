@@ -1,5 +1,5 @@
 import React from "react";
-import AdminLogin from "../../Components/AdminLogin/AdminLogin";
+import AdminLogin from "../../Components/Landingpage/AdminLogin/AdminLogin";
 
 const page = () => {
   return (

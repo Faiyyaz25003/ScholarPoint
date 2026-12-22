@@ -1,5 +1,5 @@
 
-import Enroll from '@/Components/Enroll/Enroll'
+import Enroll from '@/Components/Landingpage/Enroll/Enroll'
 import React from 'react'
 
 const page = () => {

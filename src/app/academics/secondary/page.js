@@ -1,4 +1,4 @@
-import Secondary from '@/Components/Academics/Secondary/Secondary'
+import Secondary from '@/Components/Landingpage/Academics/Secondary/Secondary'
 import React from 'react'
 
 const page = () => {

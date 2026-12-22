@@ -1,4 +1,4 @@
-import Fees from '@/Components/Fees/Fees'
+import Fees from '@/Components/Landingpage/Fees/Fees'
 import React from 'react'
 
 const page = () => {

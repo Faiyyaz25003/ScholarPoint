@@ -1,5 +1,5 @@
 
-import EnquiryForm from '@/Components/EnquiryForm/EnquiryForm'
+import EnquiryForm from '@/Components/Landingpage/EnquiryForm/EnquiryForm'
 import React from 'react'
 
 const page = () => {

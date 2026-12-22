@@ -1,5 +1,5 @@
 
-import Contact from '@/Components/Contact/Contact'
+import Contact from '@/Components/Landingpage/Contact/Contact'
 import React from 'react'
 
 const page = () => {

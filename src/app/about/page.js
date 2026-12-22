@@ -1,4 +1,4 @@
-import About from '@/Components/About/About'
+import About from '@/Components/Landingpage/About/About'
 import React from 'react'
 
 const page = () => {

@@ -1,10 +1,10 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import Navbar from "@/Components/Layout/Navbar/Navbar";
-import TopBar from "@/Components/Layout/TopBar/TopBar";
-import SideButtons from "@/Components/SideButtons/SideButtons";
-import EnquiryPopup from "@/Components/EnquiryPopup/EnquiryPopup";
-import Footer from "@/Components/Layout/Footer/Footer";
+import Navbar from "@/Components/Landingpage/Layout/Navbar/Navbar";
+import TopBar from "@/Components/Landingpage/Layout/TopBar/TopBar";
+import SideButtons from "@/Components/Landingpage/SideButtons/SideButtons";
+import EnquiryPopup from "@/Components/Landingpage/EnquiryPopup/EnquiryPopup";
+import Footer from "@/Components/Landingpage/Layout/Footer/Footer";
 
 
 const geistSans = Geist({

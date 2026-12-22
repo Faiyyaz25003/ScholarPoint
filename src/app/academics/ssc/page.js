@@ -1,4 +1,4 @@
-import SSC from '@/Components/Academics/SSC/SSC'
+import SSC from '@/Components/Landingpage/Academics/SSC/SSC'
 import React from 'react'
 
 const page = () => {

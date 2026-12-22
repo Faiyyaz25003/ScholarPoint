@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import EnquiryForm from "@/Components/EnquiryForm/EnquiryForm";
+import EnquiryForm from "@/Components/Landingpage/EnquiryForm/EnquiryForm";
 
 // Jis page par form pehle se hai, uska path yahan likho (wahan popup nahi aayega)
 const FORM_PAGE = "/enquiry";
