@@ -33,7 +33,7 @@ const menuItems = [
   {
     title: "Regular Fees",
     icon: Wallet,
-    path: "/admin/regular-fees",
+    path: "/admin/regularfees",
   },
   {
     title: "Monthly Fees",
