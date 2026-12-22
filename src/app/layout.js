@@ -1,10 +1,8 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import Navbar from "@/Components/Landingpage/Layout/Navbar/Navbar";
-import TopBar from "@/Components/Landingpage/Layout/TopBar/TopBar";
 import SideButtons from "@/Components/Landingpage/SideButtons/SideButtons";
 import EnquiryPopup from "@/Components/Landingpage/EnquiryPopup/EnquiryPopup";
-import Footer from "@/Components/Landingpage/Layout/Footer/Footer";
+
 
 
 const geistSans = Geist({
@@ -28,7 +26,8 @@ export default function RootLayout({ children }) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}<EnquiryPopup /><SideButtons/></body>
+      <body className="min-h-full flex flex-col">{children}<SideButtons/></body>
     </html>
+    // <EnquiryPopup />
   );
 }
