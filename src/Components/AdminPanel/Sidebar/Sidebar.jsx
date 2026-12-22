@@ -38,17 +38,17 @@ const menuItems = [
   {
     title: "Monthly Fees",
     icon: CalendarDays,
-    path: "/admin/monthly-fees",
+    path: "/admin/monthlyfees",
   },
   {
     title: "Yearly Fees",
     icon: CalendarRange,
-    path: "/admin/yearly-fees",
+    path: "/admin/yearlyfees",
   },
   {
     title: "Maths Test Marks",
     icon: Calculator,
-    path: "/admin/maths-test-marks",
+    path: "/admin/mathstestmarks",
   },
 ];
 
