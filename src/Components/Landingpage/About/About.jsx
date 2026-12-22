@@ -1,5 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
+import TopBar from "../../../Components/Landingpage/Layout/TopBar/TopBar";
+import Navbar from "../../../Components/Landingpage/Layout/Navbar/Navbar";
+import Footer from "../../../Components/Landingpage/Layout/Footer/Footer";
 import { Poppins } from "next/font/google";
 import {
   Check,
@@ -200,9 +203,13 @@ function Photo({ src, alt = "", className = "" }) {
 /* ---------- Page ---------- */
 export default function About() {
   return (
+    <>
+    <TopBar />
+    <Navbar />
     <main
       className={`${poppins.className} min-h-screen overflow-x-hidden bg-white text-[#0a2a5e]`}
     >
+      
       {/* Hero */}
       <section className="relative isolate overflow-hidden bg-[#0a2a5e] text-white">
         <div className="absolute -right-16 -top-20 -z-10 h-52 w-52 rounded-full border-[14px] border-[#ffc41f]/90 sm:h-60 sm:w-60 lg:-right-20 lg:-top-24 lg:h-72 lg:w-72 lg:border-[18px]" />
@@ -542,6 +549,8 @@ export default function About() {
         </div>
       </section>
     </main>
+    <Footer />
+    </>
   );
 }
 

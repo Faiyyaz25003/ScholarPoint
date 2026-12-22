@@ -21,7 +21,7 @@ export default function AdminLogin() {
       password === "Admin@123"
     ) {
       sessionStorage.setItem("scholarpoint_admin", "true");
-      router.push("/dashboard");
+      router.push("/admin/dashboard");
     } else {
       setError("Invalid email or password. Please try again.");
     }

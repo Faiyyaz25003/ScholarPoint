@@ -1,5 +1,8 @@
 import Image from "next/image";
 import { Poppins } from "next/font/google";
+import TopBar from "../../../../Components/Landingpage/Layout/TopBar/TopBar";
+import Navbar from "../../../../Components/Landingpage/Layout/Navbar/Navbar";
+import Footer from "../../../../Components/Landingpage/Layout/Footer/Footer";
 
 const poppins = Poppins({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
 
@@ -117,6 +120,9 @@ const wrap = "mx-auto max-w-6xl px-4 sm:px-6";
 
 export default function SecondaryClassesPage() {
   return (
+    <>
+    <TopBar />
+    <Navbar />
     <main className={`${poppins.className} overflow-hidden bg-[#fffdf5] text-[#071F50] antialiased`}>
       <style>{`
         html { scroll-behavior: smooth; }
@@ -336,5 +342,7 @@ export default function SecondaryClassesPage() {
   </div>
 </section>
     </main>
+    <Footer />
+    </>
   );
 }

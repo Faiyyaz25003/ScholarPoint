@@ -1,6 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import TopBar from "../../../Components/Landingpage/Layout/TopBar/TopBar";
+import Navbar from "../../../Components/Landingpage/Layout/Navbar/Navbar";
+import Footer from "../../../Components/Landingpage/Layout/Footer/Footer";
 
 const galleryItems = [
   // Admission Posters
@@ -114,6 +117,10 @@ export default function GalleryPage() {
   });
 
   return (
+    <>
+    <TopBar /> 
+    <Navbar />  
+    
     <main className="min-h-screen bg-white text-[#071d49]">
       {/* HERO BANNER */}
       <section className="relative overflow-hidden bg-[#071d49]">
@@ -309,5 +316,7 @@ export default function GalleryPage() {
         </div>
       )}
     </main>
+    <Footer />
+    </>
   );
 }

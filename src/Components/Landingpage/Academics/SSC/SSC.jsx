@@ -1,3 +1,7 @@
+import TopBar from "../../../../Components/Landingpage/Layout/TopBar/TopBar";
+import Navbar from "../../../../Components/Landingpage/Layout/Navbar/Navbar";
+import Footer from "../../../../Components/Landingpage/Layout/Footer/Footer";
+
 const BASE = "/Academics/SSC/";
 const src = (name) => `${BASE}${name}.webp`;
 
@@ -60,6 +64,9 @@ function SectionTitle({ children }) {
 
 export default function SSCPage() {
   return (
+    <>
+    <TopBar />
+    <Navbar />
     <main className="min-h-screen overflow-hidden bg-white font-sans text-[#071d50]">
       {/* Hero */}
       <section className="relative isolate overflow-hidden bg-gradient-to-br from-white via-[#fffdf5] to-yellow-50">
@@ -212,5 +219,7 @@ export default function SSCPage() {
         </div>
       </section>
     </main>
+    <Footer />
+    </>
   );
 }

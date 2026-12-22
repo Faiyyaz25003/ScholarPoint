@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { Poppins } from "next/font/google";
+import TopBar from "../../../Components/Landingpage/Layout/TopBar/TopBar";
+import Navbar from "../../../Components/Landingpage/Layout/Navbar/Navbar";
+import Footer from "../../../Components/Landingpage/Layout/Footer/Footer";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -292,6 +295,10 @@ export default function Contact() {
   };
 
   return (
+    <>
+    
+    <TopBar />
+    <Navbar />
     <main
       className={`${poppins.className} min-h-screen overflow-x-hidden bg-white text-[#071d49]`}
     >
@@ -704,5 +711,7 @@ export default function Contact() {
         </div>
       </section>
     </main>
+    <Footer />
+    </> 
   );
 }
