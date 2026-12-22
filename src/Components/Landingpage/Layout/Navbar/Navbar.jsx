@@ -1,12 +1,10 @@
 
-
-
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { ChevronDown, Menu, X, GraduationCap } from "lucide-react";
 
@@ -15,7 +13,7 @@ const userMenuItems = [
   { id: "/about", label: "About" },
   { id: "/gallery", label: "Gallery" },
   { id: "/contact", label: "Contact" },
-   { id: "/enquiryForm", label: "Enquiry Form" },
+  { id: "/enquiryForm", label: "Enquiry Form" },
 ];
 
 const academicItems = [
@@ -27,15 +25,57 @@ const academicItems = [
 
 const Navbar = () => {
   const pathname = usePathname();
+  const router = useRouter();
 
-  const [openDropdown, setOpenDropdown] = useState(false); // desktop
+  const [openDropdown, setOpenDropdown] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [mobileClasses, setMobileClasses] = useState(false); // mobile
+  const [mobileClasses, setMobileClasses] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
   const dropdownRef = useRef(null);
 
+  // Triple-click security refs
+  const homeTapCount = useRef(0);
+  const homeTapTimer = useRef(null);
+
   const isAcademicActive = pathname.startsWith("/academics");
+
+  // HOME: Triple click / triple tap to open Admin Login
+  const handleHomeClick = (e) => {
+    e.preventDefault();
+
+    homeTapCount.current += 1;
+
+    if (homeTapTimer.current) {
+      clearTimeout(homeTapTimer.current);
+    }
+
+    if (homeTapCount.current >= 3) {
+      homeTapCount.current = 0;
+      clearTimeout(homeTapTimer.current);
+      homeTapTimer.current = null;
+
+      router.push("/adminlogin");
+      return;
+    }
+
+    homeTapTimer.current = setTimeout(() => {
+      homeTapCount.current = 0;
+      homeTapTimer.current = null;
+
+      // Normal single click or double click opens Home
+      router.push("/");
+    }, 1800);
+  };
+
+  // Reset timer on unmount
+  useEffect(() => {
+    return () => {
+      if (homeTapTimer.current) {
+        clearTimeout(homeTapTimer.current);
+      }
+    };
+  }, []);
 
   // Close everything on route change
   useEffect(() => {
@@ -47,33 +87,46 @@ const Navbar = () => {
   // Shrink + shadow after scrolling
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10);
+
     onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+
+    window.addEventListener("scroll", onScroll, {
+      passive: true,
+    });
+
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+    };
   }, []);
 
   // Close desktop dropdown on outside click / Escape
   useEffect(() => {
     const onClick = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target)
+      ) {
         setOpenDropdown(false);
       }
     };
+
     const onKey = (e) => {
       if (e.key === "Escape") {
         setOpenDropdown(false);
         setMobileMenu(false);
       }
     };
+
     document.addEventListener("mousedown", onClick);
     document.addEventListener("keydown", onKey);
+
     return () => {
       document.removeEventListener("mousedown", onClick);
       document.removeEventListener("keydown", onKey);
     };
   }, []);
 
-  // Desktop link style: text link with gold underline indicator
+  // Desktop link style
   const linkClass = (active) =>
     `relative px-3.5 py-2 text-sm font-semibold tracking-wide transition-colors duration-200 rounded-md
      focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A000]
@@ -96,7 +149,9 @@ const Navbar = () => {
       <div className="mx-auto max-w-[1400px] px-3 sm:px-5 lg:px-8">
         <div
           className={`flex items-center justify-between transition-all duration-300 ${
-            scrolled ? "h-[62px] md:h-[70px]" : "h-[70px] md:h-[84px]"
+            scrolled
+              ? "h-[62px] md:h-[70px]"
+              : "h-[70px] md:h-[84px]"
           }`}
         >
           {/* LOGO */}
@@ -143,7 +198,14 @@ const Navbar = () => {
               <Link
                 key={item.id}
                 href={item.id}
-                aria-current={pathname === item.id ? "page" : undefined}
+                onClick={
+                  item.id === "/"
+                    ? handleHomeClick
+                    : undefined
+                }
+                aria-current={
+                  pathname === item.id ? "page" : undefined
+                }
                 className={linkClass(pathname === item.id)}
               >
                 {item.label}
@@ -153,14 +215,17 @@ const Navbar = () => {
             {/* CLASSES DROPDOWN */}
             <div className="relative" ref={dropdownRef}>
               <button
-                onClick={() => setOpenDropdown((v) => !v)}
+                onClick={() =>
+                  setOpenDropdown((v) => !v)
+                }
                 className={`flex items-center gap-1.5 ${linkClass(
-                  isAcademicActive || openDropdown,
+                  isAcademicActive || openDropdown
                 )}`}
                 aria-expanded={openDropdown}
                 aria-haspopup="true"
               >
                 Classes
+
                 <ChevronDown
                   size={16}
                   className={`transition-transform duration-300 ${
@@ -173,7 +238,11 @@ const Navbar = () => {
                 <div className="absolute right-0 top-full z-50 w-60 pt-3">
                   <div className="overflow-hidden rounded-xl border border-[#E5A000]/40 bg-white py-2 shadow-2xl">
                     <div className="flex items-center gap-2 border-b border-gray-100 bg-[#FFF8E8] px-4 py-3">
-                      <GraduationCap size={18} className="text-[#E5A000]" />
+                      <GraduationCap
+                        size={18}
+                        className="text-[#E5A000]"
+                      />
+
                       <span className="text-xs font-bold uppercase tracking-wider text-[#082B4C]">
                         Our Classes
                       </span>
@@ -183,7 +252,11 @@ const Navbar = () => {
                       <Link
                         key={item.id}
                         href={item.id}
-                        aria-current={pathname === item.id ? "page" : undefined}
+                        aria-current={
+                          pathname === item.id
+                            ? "page"
+                            : undefined
+                        }
                         className={`block w-full border-l-[3px] px-5 py-3 text-sm font-medium transition-all duration-200 ${
                           pathname === item.id
                             ? "border-[#E5A000] bg-[#FFF4D6] text-[#082B4C]"
@@ -218,7 +291,11 @@ const Navbar = () => {
             aria-label="Toggle navigation menu"
             aria-expanded={mobileMenu}
           >
-            {mobileMenu ? <X size={23} /> : <Menu size={23} />}
+            {mobileMenu ? (
+              <X size={23} />
+            ) : (
+              <Menu size={23} />
+            )}
           </button>
         </div>
       </div>
@@ -234,7 +311,14 @@ const Navbar = () => {
               <Link
                 key={item.id}
                 href={item.id}
-                aria-current={pathname === item.id ? "page" : undefined}
+                onClick={
+                  item.id === "/"
+                    ? handleHomeClick
+                    : undefined
+                }
+                aria-current={
+                  pathname === item.id ? "page" : undefined
+                }
                 className={`w-full rounded-lg border-l-4 px-4 py-3 text-sm font-semibold transition-all ${
                   pathname === item.id
                     ? "border-[#E5A000] bg-[#FFF4D6] text-[#082B4C]"
@@ -248,7 +332,9 @@ const Navbar = () => {
             {/* MOBILE CLASSES */}
             <div className="overflow-hidden rounded-lg">
               <button
-                onClick={() => setMobileClasses((v) => !v)}
+                onClick={() =>
+                  setMobileClasses((v) => !v)
+                }
                 className={`flex w-full items-center justify-between rounded-lg border-l-4 px-4 py-3 text-sm font-semibold transition-all ${
                   isAcademicActive || mobileClasses
                     ? "border-[#E5A000] bg-[#FFF4D6] text-[#082B4C]"
@@ -257,7 +343,10 @@ const Navbar = () => {
                 aria-expanded={mobileClasses}
               >
                 <span className="flex items-center gap-2">
-                  <GraduationCap size={18} className="text-[#E5A000]" />
+                  <GraduationCap
+                    size={18}
+                    className="text-[#E5A000]"
+                  />
                   Classes
                 </span>
 
@@ -275,7 +364,11 @@ const Navbar = () => {
                     <Link
                       key={item.id}
                       href={item.id}
-                      aria-current={pathname === item.id ? "page" : undefined}
+                      aria-current={
+                        pathname === item.id
+                          ? "page"
+                          : undefined
+                      }
                       className={`block w-full rounded-md px-5 py-3 text-sm transition-all ${
                         pathname === item.id
                           ? "bg-[#E5A000] font-bold text-[#082B4C]"
@@ -314,3 +407,4 @@ const Navbar = () => {
 };
 
 export default Navbar;
+
