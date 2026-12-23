@@ -1,16 +1,24 @@
 
 "use client";
 
-import { Bell, LogOut, Menu } from "lucide-react";
+import {
+  Bell,
+  LogOut,
+  Menu,
+  UserRoundPlus,
+} from "lucide-react";
 
-export default function Navbar({ onLogout, onMenuClick }) {
+export default function Navbar({
+  onLogout,
+  onMenuClick,
+  onAddStudentClick,
+}) {
   return (
     <header className="sticky top-0 z-40 flex min-h-[76px] items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 py-3 shadow-sm sm:px-6 lg:px-8">
 
       {/* Left Section */}
       <div className="flex min-w-0 items-center gap-3">
 
-        {/* Mobile Menu Button */}
         <button
           onClick={onMenuClick}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#082B4C] text-white transition hover:bg-[#E5A000] hover:text-[#082B4C] md:hidden"
@@ -32,6 +40,17 @@ export default function Navbar({ onLogout, onMenuClick }) {
 
       {/* Right Section */}
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+
+        {/* Add Student */}
+        <button
+          type="button"
+          onClick={onAddStudentClick}
+          title="Add New Student"
+          aria-label="Add New Student"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FFF4D6] text-[#082B4C] transition hover:bg-[#E5A000]"
+        >
+          <UserRoundPlus size={21} />
+        </button>
 
         {/* Notification */}
         <button
