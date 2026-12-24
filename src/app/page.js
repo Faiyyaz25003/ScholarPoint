@@ -155,7 +155,7 @@ export default function Page() {
 
             <div className="mt-6 flex flex-wrap justify-center gap-3 md:justify-start">
               <a
-                href="#contact"
+                href="/contact"
                 className="flex items-center gap-2 rounded-full bg-[#ffc41f] px-6 py-2.5 text-sm font-bold text-[#0a2a5e] shadow-lg transition hover:bg-[#ffd24d] sm:px-7 sm:text-base"
               >
                 Enroll Now <ChevronRight className="h-4 w-4" strokeWidth={3} />

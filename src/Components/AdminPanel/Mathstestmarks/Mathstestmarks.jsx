@@ -1,45 +1,52 @@
-"use client";
+ "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download } from "lucide-react";
-
+import { Download, Plus, Save, Trophy, BookOpen, ClipboardList, X } from "lucide-react";
 import Sidebar from "../Sidebar/Sidebar";
 import Navbar from "../Navbar/Navbar";
 
-// Demo data
-const students = [
-  [1, "Aarav Sharma", "10th"], [3, "Rohan Gupta", "10th"],
-  [2, "Priya Patel", "9th"], [5, "Arjun Verma", "9th"],
-  [4, "Sneha Joshi", "8th"], [6, "Ananya Singh", "8th"],
-].map(([id, name, cls]) => ({ id, name, cls }));
+const STUDENTS_KEY = "scholarpoint_students_v1";
+const TESTS_KEY = "scholarpoint_math_tests_v1";
+const MARKS_KEY = "scholarpoint_math_marks_v1";
 
-const tests = [
-  { id: "t1", name: "Unit test 1", max: 25 },
-  { id: "t2", name: "Unit test 2", max: 25 },
-  { id: "t3", name: "Half yearly", max: 80 },
-];
-
-// key = "testId:studentId"
-const initialMarks = { "t1:1": "22", "t1:3": "18", "t1:2": "24", "t1:5": "7", "t1:4": "19" };
-const PASS_PERCENT = 33;
-const field =
-  "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-[#E5A000] focus:outline-none focus:ring-2 focus:ring-[#E5A000]/30";
+const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 focus:border-[#E5A000] focus:outline-none focus:ring-2 focus:ring-[#E5A000]/30";
+const makeId = () => `test_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+const readStorage = (key, fallback) => {
+  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+  catch { return fallback; }
+};
+const studentName = (s) => s.name || s.studentName || s.fullName || "Unnamed Student";
+const studentClass = (s) => String(s.cls || s.class || s.standard || s.className || "");
+const studentId = (s, i) => String(s.id ?? s.studentId ?? i);
 
 export default function MathsTestMarks() {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
-  const [testId, setTestId] = useState("t1");
-  const [cls, setCls] = useState("10th");
-  const [marks, setMarks] = useState(initialMarks);
+  const [students, setStudents] = useState([]);
+  const [tests, setTests] = useState([]);
+  const [marks, setMarks] = useState({});
+  const [selectedTestId, setSelectedTestId] = useState("");
+  const [selectedStudentId, setSelectedStudentId] = useState("");
+  const [markValue, setMarkValue] = useState("");
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [newTest, setNewTest] = useState({ name: "", subject: "Maths", cls: "10th", max: "25", date: "" });
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
+    setNewTest((current) => ({ ...current, date: new Date().toISOString().slice(0, 10) }));
+
     if (sessionStorage.getItem("scholarpoint_admin") !== "true") {
       router.replace("/adminlogin");
-    } else {
-      setAuthChecked(true);
+      return;
     }
+    setStudents(readStorage(STUDENTS_KEY, []));
+    const savedTests = readStorage(TESTS_KEY, []);
+    setTests(savedTests);
+    setMarks(readStorage(MARKS_KEY, {}));
+    if (savedTests.length) setSelectedTestId(savedTests[0].id);
+    setAuthChecked(true);
   }, [router]);
 
   const handleLogout = () => {
@@ -47,115 +54,204 @@ export default function MathsTestMarks() {
     router.replace("/adminlogin");
   };
 
-  if (!authChecked) return null;
+  const activeStudents = useMemo(() => students.map((s, i) => ({
+    ...s, _id: studentId(s, i), _name: studentName(s), _class: studentClass(s),
+  })).filter((s) => !["left", "inactive", "discontinued"].includes(String(s.status || s.studentStatus || "Active").toLowerCase())), [students]);
 
-  const test = tests.find((t) => t.id === testId);
-  const rows = students
-    .filter((s) => s.cls === cls)
-    .map((s) => ({ ...s, mark: marks[`${testId}:${s.id}`] ?? "" }));
+  const classOptions = useMemo(() => [...new Set(activeStudents.map((s) => s._class).filter(Boolean))].sort(), [activeStudents]);
+  const selectedTest = tests.find((t) => t.id === selectedTestId);
+  const classStudents = useMemo(() => activeStudents.filter((s) => !selectedTest || s._class === selectedTest.cls), [activeStudents, selectedTest]);
+  const testMarks = selectedTest ? marks[selectedTest.id] || {} : {};
 
-  const scores = rows.filter((r) => r.mark !== "").map((r) => Number(r.mark));
-  const passed = (m) => (Number(m) / test.max) * 100 >= PASS_PERCENT;
-  const rank = (m) => 1 + scores.filter((x) => x > Number(m)).length;
-  const result = (m) => (m === "" ? "Not entered" : passed(m) ? "Pass" : "Fail");
+  const rankedRows = useMemo(() => classStudents.map((s) => ({ ...s, mark: testMarks[s._id] ?? "" })).sort((a, b) => {
+    const ae = a.mark !== "", be = b.mark !== "";
+    if (ae !== be) return ae ? -1 : 1;
+    if (ae && be && Number(a.mark) !== Number(b.mark)) return Number(b.mark) - Number(a.mark);
+    return a._name.localeCompare(b._name);
+  }), [classStudents, testMarks]);
 
-  const summary = [
-    ["Class average", scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : "-"],
-    ["Highest marks", scores.length ? Math.max(...scores) : "-"],
-    ["Passed", `${scores.filter(passed).length} of ${scores.length}`],
-  ];
+  const enteredScores = rankedRows.filter((r) => r.mark !== "").map((r) => Number(r.mark));
+  const getRank = (value) => 1 + enteredScores.filter((score) => score > Number(value)).length;
+  const passedCount = selectedTest ? enteredScores.filter((score) => (score / Number(selectedTest.max)) * 100 >= 33).length : 0;
 
-  const setMark = (id, value) => {
-    if (value !== "" && (Number(value) < 0 || Number(value) > test.max)) return;
-    setMarks((m) => ({ ...m, [`${testId}:${id}`]: value }));
+  const saveMarks = (updated) => {
+    setMarks(updated);
+    localStorage.setItem(MARKS_KEY, JSON.stringify(updated));
+    window.dispatchEvent(new Event("scholarpoint-data-change"));
+  };
+
+  const createTest = (e) => {
+    e.preventDefault();
+    const max = Number(newTest.max);
+    if (!newTest.name.trim() || !newTest.subject.trim() || !newTest.cls || !max || max <= 0) {
+      setMessage("Please fill all test details correctly.");
+      return;
+    }
+    const created = { id: makeId(), name: newTest.name.trim(), subject: newTest.subject.trim(), cls: newTest.cls, max, date: newTest.date, createdAt: new Date().toISOString() };
+    const updated = [created, ...tests];
+    setTests(updated);
+    localStorage.setItem(TESTS_KEY, JSON.stringify(updated));
+    setSelectedTestId(created.id);
+    setSelectedStudentId("");
+    setMarkValue("");
+    setShowCreateForm(false);
+    setNewTest((v) => ({ ...v, name: "", date: new Date().toISOString().slice(0, 10) }));
+    setMessage("New test created. You can now enter student marks.");
+  };
+
+  const addOrUpdateMark = (e) => {
+    e.preventDefault();
+    if (!selectedTest) return setMessage("Please create or select a test first.");
+    if (!selectedStudentId) return setMessage("Please select a student.");
+    if (markValue === "" || !Number.isFinite(Number(markValue))) return setMessage("Please enter valid marks.");
+    const value = Number(markValue);
+    if (value < 0 || value > Number(selectedTest.max)) return setMessage(`Marks must be between 0 and ${selectedTest.max}.`);
+    saveMarks({ ...marks, [selectedTest.id]: { ...(marks[selectedTest.id] || {}), [selectedStudentId]: String(value) } });
+    setMessage("Marks saved successfully.");
+    setMarkValue("");
+  };
+
+  const updateInlineMark = (id, value) => {
+    if (!selectedTest) return;
+    if (value !== "" && (!Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > Number(selectedTest.max))) return;
+    saveMarks({ ...marks, [selectedTest.id]: { ...(marks[selectedTest.id] || {}), [id]: value } });
   };
 
   const downloadCSV = () => {
+    if (!selectedTest) return;
     const data = [
-      ["Student", "Class", "Test", "Marks", "Out of", "Rank", "Result"],
-      ...rows.map((r) => [r.name, r.cls, test.name, r.mark, test.max, r.mark === "" ? "" : rank(r.mark), result(r.mark)]),
+      ["Rank", "Student Name", "Student ID", "Class", "Subject", "Test", "Marks", "Out of", "Percentage", "Result"],
+      ...rankedRows.map((r) => {
+        const entered = r.mark !== "";
+        const percent = entered ? (Number(r.mark) / selectedTest.max) * 100 : "";
+        return [entered ? getRank(r.mark) : "", r._name, r._id, r._class, selectedTest.subject, selectedTest.name, r.mark, selectedTest.max, entered ? `${percent.toFixed(1)}%` : "", !entered ? "Not entered" : percent >= 33 ? "Pass" : "Fail"];
+      }),
     ];
-    const csv = data.map((r) => r.join(",")).join("\n");
+    const csv = data.map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = `maths-${cls}-${testId}.csv`;
+    link.download = `${selectedTest.subject}-${selectedTest.name}-${selectedTest.cls}.csv`.replace(/[^a-z0-9.-]/gi, "-");
     link.click();
     URL.revokeObjectURL(url);
   };
 
+  if (!authChecked) return null;
+
   return (
     <div className="min-h-screen bg-slate-100">
       <Sidebar onLogout={handleLogout} mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
-
       <main className="min-h-screen md:ml-64">
         <Navbar onLogout={handleLogout} onMenuClick={() => setMobileOpen(true)} />
-
         <section className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#082B4C] p-6 text-white">
+          <div className="flex flex-col justify-between gap-4 rounded-2xl bg-[#082B4C] p-6 text-white sm:flex-row sm:items-center">
             <div>
-              <h2 className="text-2xl font-extrabold">Maths test marks</h2>
-              <p className="mt-1 text-sm text-blue-100">
-                Class {cls}, {test.name}, out of {test.max}
-              </p>
+              <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#E5A000]"><BookOpen size={18} /> SCHOLARPOINT ACADEMIC</div>
+              <h1 className="text-2xl font-extrabold sm:text-3xl">Maths Test Marks</h1>
+              <p className="mt-1 text-sm text-blue-100">Create multiple tests, enter marks and view student rankings.</p>
             </div>
-            <button onClick={downloadCSV} className="flex items-center gap-2 rounded-lg bg-[#E5A000] px-4 py-2 text-sm font-bold text-[#082B4C] hover:bg-amber-400">
-              <Download size={18} />
-              Download CSV
+            <button onClick={() => { setShowCreateForm((v) => !v); setMessage(""); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#E5A000] px-4 py-2.5 text-sm font-bold text-[#082B4C] hover:bg-amber-400">
+              {showCreateForm ? <X size={18} /> : <Plus size={18} />} {showCreateForm ? "Close" : "Create New Test"}
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-3">
-            <select className={field} value={cls} onChange={(e) => setCls(e.target.value)} aria-label="Class">
-              <option>8th</option>
-              <option>9th</option>
-              <option>10th</option>
-            </select>
-            <select className={field} value={testId} onChange={(e) => setTestId(e.target.value)} aria-label="Test">
-              {tests.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-          </div>
+          {message && <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">{message}</div>}
 
-          <div className="grid gap-4 sm:grid-cols-3">
-            {summary.map(([title, value]) => (
-              <div key={title} className="rounded-2xl border border-slate-200 bg-white p-5">
-                <p className="text-2xl font-extrabold text-[#082B4C]">{value}</p>
-                <p className="mt-1 text-sm text-slate-500">{title}</p>
+          {showCreateForm && (
+            <form onSubmit={createTest} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div><h2 className="text-lg font-bold text-[#082B4C]">Create New Test</h2><p className="mt-1 text-xs text-slate-500">Previous tests and marks will remain saved.</p></div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                <Field label="Test Name"><input className={field} placeholder="e.g. Unit Test 2" value={newTest.name} onChange={(e) => setNewTest({ ...newTest, name: e.target.value })} required /></Field>
+                <Field label="Subject"><input className={field} placeholder="e.g. Maths" value={newTest.subject} onChange={(e) => setNewTest({ ...newTest, subject: e.target.value })} required /></Field>
+                <Field label="Class"><select className={field} value={newTest.cls} onChange={(e) => setNewTest({ ...newTest, cls: e.target.value })}>{(classOptions.length ? classOptions : ["8th", "9th", "10th"]).map((v) => <option key={v}>{v}</option>)}</select></Field>
+                <Field label="Total Marks"><input type="number" min="1" className={field} placeholder="25" value={newTest.max} onChange={(e) => setNewTest({ ...newTest, max: e.target.value })} required /></Field>
+                <Field label="Test Date"><input type="date" className={field} value={newTest.date} onChange={(e) => setNewTest({ ...newTest, date: e.target.value })} /></Field>
               </div>
-            ))}
+              <button type="submit" className="inline-flex items-center gap-2 rounded-lg bg-[#082B4C] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#10446f]"><Save size={17} /> Create Test</button>
+            </form>
+          )}
+
+          <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-2">
+            <Field label="Select Existing Test">
+              <select className={field} value={selectedTestId} onChange={(e) => { setSelectedTestId(e.target.value); setSelectedStudentId(""); setMarkValue(""); }}>
+                <option value="">Choose a test</option>
+                {tests.map((t) => <option key={t.id} value={t.id}>{t.name} — {t.subject} — Class {t.cls}</option>)}
+              </select>
+            </Field>
+            <div className="flex items-end"><button type="button" disabled={!selectedTest} onClick={downloadCSV} className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#082B4C] px-4 py-2.5 text-sm font-bold text-[#082B4C] hover:bg-blue-50 disabled:opacity-40"><Download size={17} /> Download Result CSV</button></div>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-            <table className="w-full min-w-[520px] text-left text-sm tabular-nums">
-              <thead className="border-b bg-slate-50 text-slate-500">
-                <tr>
-                  {["Student", `Marks (out of ${test.max})`, "Rank", "Result"].map((h) => (
-                    <th key={h} className="px-4 py-3 font-semibold">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={`${testId}:${r.id}`} className="border-b border-slate-100 hover:bg-amber-50">
-                    <td className="px-4 py-3 font-semibold text-[#082B4C]">{r.name}</td>
-                    <td className="px-4 py-3">
-                      <input type="number" min="0" max={test.max} step="0.5" className={`${field} w-24`} value={r.mark} onChange={(e) => setMark(r.id, e.target.value)} aria-label={`Marks for ${r.name}`} />
-                    </td>
-                    <td className="px-4 py-3">{r.mark === "" ? "-" : rank(r.mark)}</td>
-                    <td className={`px-4 py-3 font-bold ${r.mark === "" ? "text-slate-400" : passed(r.mark) ? "text-emerald-700" : "text-red-600"}`}>
-                      {result(r.mark)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {!selectedTest ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+              <ClipboardList className="mx-auto mb-3 text-slate-400" size={36} />
+              <h2 className="font-bold text-[#082B4C]">No test selected</h2>
+              <p className="mt-1 text-sm text-slate-500">Create a new test or select a previous test to enter marks.</p>
+            </div>
+          ) : (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <SummaryCard title="Students in Class" value={classStudents.length} />
+                <SummaryCard title="Marks Entered" value={`${enteredScores.length} / ${classStudents.length}`} />
+                <SummaryCard title="Highest Marks" value={enteredScores.length ? `${Math.max(...enteredScores)} / ${selectedTest.max}` : "—"} />
+                <SummaryCard title="Passed Students" value={`${passedCount} / ${enteredScores.length}`} />
+              </div>
 
-          <p className="text-xs text-slate-500">
-            Sample data: marks are lost when the page is refreshed.
-          </p>
+              <form onSubmit={addOrUpdateMark} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="mb-4"><h2 className="text-lg font-bold text-[#082B4C]">Enter Student Marks</h2><p className="mt-1 text-xs text-slate-500">{selectedTest.subject} · {selectedTest.name} · Class {selectedTest.cls} · Out of {selectedTest.max}</p></div>
+                <div className="grid gap-4 sm:grid-cols-[1fr_180px_auto] sm:items-end">
+                  <Field label="Student Name">
+                    <select className={field} value={selectedStudentId} onChange={(e) => { setSelectedStudentId(e.target.value); setMarkValue(testMarks[e.target.value] ?? ""); }} required>
+                      <option value="">Select Student</option>
+                      {classStudents.map((s) => <option key={s._id} value={s._id}>{s._name}</option>)}
+                    </select>
+                  </Field>
+                  <Field label={`Marks (out of ${selectedTest.max})`}>
+                    <input type="number" min="0" max={selectedTest.max} step="0.5" className={field} placeholder="Enter marks" value={markValue} onChange={(e) => setMarkValue(e.target.value)} required />
+                  </Field>
+                  <button type="submit" className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#E5A000] px-5 py-2.5 text-sm font-bold text-[#082B4C] hover:bg-amber-400"><Save size={17} /> Save Marks</button>
+                </div>
+              </form>
+
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div className="flex flex-col justify-between gap-2 border-b border-slate-100 p-5 sm:flex-row sm:items-center">
+                  <div><h2 className="text-lg font-bold text-[#082B4C]">Student Ranking</h2><p className="mt-1 text-xs text-slate-500">Highest marks first. Ranking updates automatically.</p></div>
+                  <span className="text-xs font-semibold text-slate-500">{selectedTest.date || "Test date not set"}</span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[680px] text-left text-sm tabular-nums">
+                    <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["Rank", "Student Name", "Class", "Marks", "Percentage", "Result"].map((h) => <th key={h} className="px-5 py-3">{h}</th>)}</tr></thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {rankedRows.map((s) => {
+                        const entered = s.mark !== "";
+                        const percent = entered ? (Number(s.mark) / selectedTest.max) * 100 : 0;
+                        return <tr key={s._id} className="hover:bg-amber-50/60">
+                          <td className="px-5 py-3 font-bold text-[#082B4C]">{entered ? <span className="inline-flex items-center gap-1">{getRank(s.mark) === 1 && <Trophy size={16} className="text-amber-500" />}#{getRank(s.mark)}</span> : "—"}</td>
+                          <td className="px-5 py-3 font-semibold text-slate-800">{s._name}</td>
+                          <td className="px-5 py-3 text-slate-500">{s._class}</td>
+                          <td className="px-5 py-3"><input type="number" min="0" max={selectedTest.max} step="0.5" className={`${field} w-28`} value={s.mark} placeholder="Not entered" onChange={(e) => updateInlineMark(s._id, e.target.value)} /></td>
+                          <td className="px-5 py-3 text-slate-600">{entered ? `${percent.toFixed(1)}%` : "—"}</td>
+                          <td className={`px-5 py-3 font-bold ${!entered ? "text-slate-400" : percent >= 33 ? "text-emerald-700" : "text-red-600"}`}>{!entered ? "Not entered" : percent >= 33 ? "Pass" : "Fail"}</td>
+                        </tr>;
+                      })}
+                      {!rankedRows.length && <tr><td colSpan="6" className="px-5 py-10 text-center text-slate-500">No active students found for this class.</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+
+          <p className="text-xs text-slate-500">Tests and marks are saved in this browser. Previous tests remain available in the test dropdown. For sharing data across devices, a database/backend is required.</p>
         </section>
       </main>
     </div>
   );
+}
+
+function Field({ label, children }) {
+  return <div><label className="mb-1.5 block text-xs font-semibold text-slate-600">{label}</label>{children}</div>;
+}
+
+function SummaryCard({ title, value }) {
+  return <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p className="text-2xl font-extrabold text-[#082B4C]">{value}</p><p className="mt-1 text-sm text-slate-500">{title}</p></div>;
 }
