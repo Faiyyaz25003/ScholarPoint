@@ -22,14 +22,19 @@ const ATTENDANCE_KEY = "scholarpoint_attendance_v1";
 const field =
   "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#E5A000] focus:ring-2 focus:ring-[#E5A000]/20";
 
-const getToday = () => {
-  const parts = new Intl.DateTimeFormat("en-CA", {
+// Build YYYY-MM-DD using the browser's current time, only when called in useEffect.
+const getToday = (currentDate) => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Kolkata",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date());
-  return parts;
+  }).formatToParts(currentDate);
+
+  const year = parts.find((part) => part.type === "year")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  const day = parts.find((part) => part.type === "day")?.value;
+  return `${year}-${month}-${day}`;
 };
 
 const readStorage = (key, fallback) => {
@@ -86,7 +91,7 @@ export default function Attendance() {
         ? savedAttendance
         : {},
     );
-    setDate(getToday());
+    setDate(getToday(new Date()));
     setAuthChecked(true);
   }, [router]);
 

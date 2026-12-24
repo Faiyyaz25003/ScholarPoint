@@ -13,8 +13,6 @@ const STUDENTS_KEY = "scholarpoint_students_v1";
 const PAYMENTS_KEY = "scholarpoint_payments_v1";
 const field = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#E5A000] focus:ring-2 focus:ring-[#E5A000]/20";
 const inr = (amount) => `₹${Number(amount || 0).toLocaleString("en-IN")}`;
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-const currentMonth = () => today().slice(0, 7);
 const readStorage = (key, fallback) => {
   try { const value = localStorage.getItem(key); return value ? JSON.parse(value) : fallback; }
   catch { return fallback; }
@@ -35,7 +33,7 @@ function SummaryCard({ title, value, icon: Icon, color, subtitle }) {
   return <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-medium text-slate-500">{title}</p><h3 className={`mt-2 text-2xl font-extrabold ${color}`}>{inr(value)}</h3><p className="mt-1 text-xs text-slate-400">{subtitle}</p></div><div className="rounded-xl bg-slate-100 p-3"><Icon size={23} className={color}/></div></div></div>;
 }
 
-export default function Regularfees() {
+export default function RegularFees() {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
@@ -57,9 +55,18 @@ export default function Regularfees() {
     const p = readStorage(PAYMENTS_KEY, {});
     setStudents(Array.isArray(s) ? s : []);
     setPayments(p && typeof p === "object" ? p : {});
-    setMonth(currentMonth());
-    setYear(today().slice(0, 4));
-    setForm((v) => ({ ...v, date: today() }));
+    // Defer current-date access until the browser has mounted the component.
+    const dateParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const dateValues = Object.fromEntries(dateParts.map((part) => [part.type, part.value]));
+    const currentDate = `${dateValues.year}-${dateValues.month}-${dateValues.day}`;
+    setMonth(currentDate.slice(0, 7));
+    setYear(currentDate.slice(0, 4));
+    setForm((v) => ({ ...v, date: currentDate }));
     setAuthChecked(true);
   }, [router]);
 
@@ -81,7 +88,7 @@ export default function Regularfees() {
 
   const handleLogout = () => { sessionStorage.removeItem("scholarpoint_admin"); router.replace("/adminlogin"); };
   const studentRows = useMemo(() => students.filter(active).map((s, i) => ({ ...s, _id: getId(s, i), name: getName(s), cls: getClass(s), fee: getFee(s) })), [students]);
-  const selectedYear = year || today().slice(0, 4);
+  const selectedYear = year;
 
   // Monthly records keep the existing YYYY-MM:studentId key format.
   const monthlyRows = useMemo(() => studentRows.map((s) => {
