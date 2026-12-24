@@ -1,148 +1,481 @@
 "use client";
-
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Download } from "lucide-react";
-
+import { Search, Download, Eye, X } from "lucide-react";
 import Sidebar from "../Sidebar/Sidebar";
 import Navbar from "../Navbar/Navbar";
 
-// Demo data
-const admissions = [
-  ["SP-006", "2026-12-10", "Ananya Singh", "Vikram Singh", "8th", "9800000006", 1000],
-  ["SP-005", "2026-12-02", "Arjun Verma", "Sanjay Verma", "9th", "9800000005", 1200],
-  ["SP-004", "2026-11-18", "Sneha Joshi", "Mahesh Joshi", "8th", "9800000004", 1000],
-  ["SP-003", "2026-07-05", "Rohan Gupta", "Anil Gupta", "10th", "9800000003", 1500],
-  ["SP-002", "2026-06-15", "Priya Patel", "Nilesh Patel", "9th", "9800000002", 1200],
-  ["SP-001", "2026-06-12", "Aarav Sharma", "Rajesh Sharma", "10th", "9800000001", 1500],
-].map(([no, date, name, father, cls, phone, fee]) => ({ no, date, name, father, cls, phone, fee }));
-
-const inr = (n) => `₹${n.toLocaleString("en-IN")}`;
-const showDate = (d) =>
-  new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+const KEY = "scholarpoint_students_v1";
+const classes = [
+  "KG",
+  "1st",
+  "2nd",
+  "3rd",
+  "4th",
+  "5th",
+  "6th",
+  "7th",
+  "8th",
+  "9th",
+  "10th",
+];
 const field =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-[#E5A000] focus:outline-none focus:ring-2 focus:ring-[#E5A000]/30";
+const money = (v) => `₹${Number(v || 0).toLocaleString("en-IN")}`;
+const dateText = (v) => {
+  if (!v) return "Not provided";
+  const d = new Date(`${String(v).slice(0, 10)}T00:00:00`);
+  return Number.isNaN(d.getTime())
+    ? String(v)
+    : d.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
+};
+const admissionDate = (s) =>
+  s.admissionDate || s.createdAt || s.joiningDate || "";
+function Detail({ label, value }) {
+  return (
+    <div className="rounded-xl bg-slate-50 p-3">
+      <p className="text-xs text-slate-500">{label}</p>
+      <p className="mt-1 break-words text-sm font-semibold text-slate-800">
+        {value || "Not provided"}
+      </p>
+    </div>
+  );
+}
 
 export default function Admissions() {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+  const [students, setStudents] = useState([]);
   const [query, setQuery] = useState("");
   const [cls, setCls] = useState("All");
   const [month, setMonth] = useState("");
+  const [selected, setSelected] = useState(null);
 
   useEffect(() => {
     if (sessionStorage.getItem("scholarpoint_admin") !== "true") {
       router.replace("/adminlogin");
-    } else {
-      setAuthChecked(true);
+      return;
     }
+    const load = () => {
+      try {
+        const v = JSON.parse(localStorage.getItem(KEY) || "[]");
+        setStudents(Array.isArray(v) ? v : []);
+      } catch {
+        setStudents([]);
+      }
+    };
+    load();
+    setAuthChecked(true);
+    window.addEventListener("storage", load);
+    window.addEventListener("scholarpoint-data-change", load);
+    return () => {
+      window.removeEventListener("storage", load);
+      window.removeEventListener("scholarpoint-data-change", load);
+    };
   }, [router]);
 
   const handleLogout = () => {
     sessionStorage.removeItem("scholarpoint_admin");
     router.replace("/adminlogin");
   };
-
-  if (!authChecked) return null;
-
-  const q = query.trim().toLowerCase();
-  const visible = admissions.filter(
-    (a) =>
-      [a.no, a.name, a.father, a.phone].some((v) => v.toLowerCase().includes(q)) &&
-      (cls === "All" || a.cls === cls) &&
-      a.date.startsWith(month)
+  const rows = useMemo(
+    () =>
+      students.map((s, i) => ({
+        ...s,
+        _no:
+          s.admissionNo ||
+          s.admissionNumber ||
+          `SP-${String(i + 1).padStart(3, "0")}`,
+        _date: admissionDate(s),
+      })),
+    [students],
   );
+  const q = query.trim().toLowerCase();
+  const visible = rows.filter((s) => {
+    const vals = [
+      s._no,
+      s.name,
+      s.parentName,
+      s.fatherName,
+      s.motherName,
+      s.phone,
+      s.parentPhone,
+      s.alternatePhone,
+      s.email,
+      s.school,
+      s.address,
+      s.area,
+    ];
+    return (
+      vals.some((v) =>
+        String(v || "")
+          .toLowerCase()
+          .includes(q),
+      ) &&
+      (cls === "All" || s.cls === cls) &&
+      (!month || String(s._date).slice(0, 7) === month)
+    );
+  });
 
   const downloadCSV = () => {
-    const rows = [
-      ["Admission No", "Date", "Student", "Father", "Class", "Mobile", "Monthly Fee"],
-      ...visible.map((a) => [a.no, a.date, a.name, a.father, a.cls, a.phone, a.fee]),
+    const headers = [
+      "Admission No",
+      "Admission Date",
+      "Student Name",
+      "DOB",
+      "Gender",
+      "Blood Group",
+      "Class",
+      "School",
+      "Board",
+      "Medium",
+      "Academic Year",
+      "Student Mobile",
+      "Parent/Guardian",
+      "Father Name",
+      "Mother Name",
+      "Parent Mobile",
+      "Alternate Mobile",
+      "Email",
+      "Address",
+      "Area",
+      "Pincode",
+      "Monthly Fee",
+      "Admission Fee",
+      "Discount",
+      "Admission Payment Mode",
+      "Previous School",
+      "Remarks",
+      "Status",
     ];
-    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "admissions.csv";
-    link.click();
+    const data = visible.map((s) => [
+      s._no,
+      s._date,
+      s.name,
+      s.dob,
+      s.gender,
+      s.bloodGroup,
+      s.cls,
+      s.school,
+      s.board,
+      s.medium,
+      s.academicYear,
+      s.phone,
+      s.parentName,
+      s.fatherName,
+      s.motherName,
+      s.parentPhone,
+      s.alternatePhone,
+      s.email,
+      s.address,
+      s.area,
+      s.pincode,
+      s.fee,
+      s.admissionFee,
+      s.discount,
+      s.paymentMode,
+      s.previousSchool,
+      s.remarks,
+      s.active === false ? "Left" : "Active",
+    ]);
+    const csv = [headers, ...data]
+      .map((r) =>
+        r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","),
+      )
+      .join("\\n");
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "ScholarPoint_Admissions.csv";
+    a.click();
     URL.revokeObjectURL(url);
   };
 
+  if (!authChecked) return null;
   return (
     <div className="min-h-screen bg-slate-100">
-      <Sidebar onLogout={handleLogout} mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
-
+      <Sidebar
+        onLogout={handleLogout}
+        mobileOpen={mobileOpen}
+        onClose={() => setMobileOpen(false)}
+      />
       <main className="min-h-screen md:ml-64">
-        <Navbar onLogout={handleLogout} onMenuClick={() => setMobileOpen(true)} />
-
+        <Navbar
+          onLogout={handleLogout}
+          onMenuClick={() => setMobileOpen(true)}
+        />
         <section className="space-y-6 p-4 sm:p-6 lg:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#082B4C] p-6 text-white">
             <div>
-              <h2 className="text-2xl font-extrabold">Admissions list</h2>
+              <h1 className="text-2xl font-extrabold">Admissions List</h1>
               <p className="mt-1 text-sm text-blue-100">
-                Showing {visible.length} of {admissions.length} admissions
+                Complete admission details · {visible.length} of{" "}
+                {students.length} students
               </p>
             </div>
             <button
               onClick={downloadCSV}
-              disabled={visible.length === 0}
-              className="flex items-center gap-2 rounded-lg bg-[#E5A000] px-4 py-2 text-sm font-bold text-[#082B4C] hover:bg-amber-400 disabled:opacity-50"
+              disabled={!visible.length}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#E5A000] px-4 py-2.5 text-sm font-bold text-[#082B4C] hover:bg-amber-400 disabled:opacity-50"
             >
               <Download size={18} />
               Download CSV
             </button>
           </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="grid gap-3 p-4 sm:grid-cols-[1fr_auto_auto]">
               <div className="relative">
-                <Search size={18} className="absolute left-3 top-2.5 text-slate-400" />
-                <input className={`${field} pl-10`} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, father, mobile or admission no." aria-label="Search admissions" />
+                <Search
+                  size={18}
+                  className="absolute left-3 top-2.5 text-slate-400"
+                />
+                <input
+                  className={`${field} pl-10`}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search student, parent, mobile or admission no."
+                />
               </div>
-              <select className={field} value={cls} onChange={(e) => setCls(e.target.value)} aria-label="Filter by class">
+              <select
+                className={field}
+                value={cls}
+                onChange={(e) => setCls(e.target.value)}
+              >
                 <option value="All">All classes</option>
-                <option>8th</option>
-                <option>9th</option>
-                <option>10th</option>
+                {classes.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
               </select>
-              <input type="month" className={field} value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Filter by admission month" />
+              <input
+                type="month"
+                className={field}
+                value={month}
+                onChange={(e) => setMonth(e.target.value)}
+                aria-label="Filter admission month"
+              />
             </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left text-sm">
+            <div className="w-full overflow-x-hidden">
+              <table className="w-full table-fixed text-left text-xs sm:text-sm">
+                <colgroup>
+                  <col style={{ width: "12%" }} />
+                  <col style={{ width: "15%" }} />
+                  <col style={{ width: "17%" }} />
+                  <col style={{ width: "8%" }} />
+                  <col style={{ width: "14%" }} />
+                  <col style={{ width: "12%" }} />
+                  <col style={{ width: "10%" }} />
+                  <col style={{ width: "12%" }} />
+                </colgroup>
                 <thead className="border-y bg-slate-50 text-slate-500">
                   <tr>
-                    {["Admission no.", "Date", "Student", "Father’s name", "Class", "Mobile", "Monthly fee"].map((h) => (
-                      <th key={h} className="px-4 py-3 font-semibold">{h}</th>
+                    {[
+                      "Admission No.",
+                      "Admission Date",
+                      "Student Name",
+                      "Class",
+                      "Student Mobile",
+                      "Monthly Fee",
+                      "Status",
+                      "Details",
+                    ].map((h) => (
+                      <th
+                        key={h}
+                        className="whitespace-nowrap px-2 py-3 text-[11px] font-semibold sm:px-2.5 sm:text-xs"
+                      >
+                        {h}
+                      </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="tabular-nums">
-                  {visible.map((a) => (
-                    <tr key={a.no} className="border-b border-slate-100 hover:bg-amber-50">
-                      <td className="px-4 py-3 font-bold text-[#9A6500]">{a.no}</td>
-                      <td className="whitespace-nowrap px-4 py-3">{showDate(a.date)}</td>
-                      <td className="px-4 py-3 font-semibold text-[#082B4C]">{a.name}</td>
-                      <td className="px-4 py-3">{a.father}</td>
-                      <td className="px-4 py-3">{a.cls}</td>
-                      <td className="px-4 py-3">{a.phone}</td>
-                      <td className="px-4 py-3">{inr(a.fee)}</td>
+                <tbody>
+                  {visible.map((s) => (
+                    <tr
+                      key={s.id}
+                      className="border-b border-slate-100 hover:bg-amber-50"
+                    >
+                      <td className="truncate px-2 py-3 text-[11px] font-bold text-[#9A6500] sm:px-2.5 sm:text-xs">
+                        {s._no}
+                      </td>
+                      <td className="truncate px-2 py-3 text-[11px] sm:px-2.5 sm:text-xs">
+                        {dateText(s._date)}
+                      </td>
+                      <td
+                        className="truncate px-2 py-3 text-[11px] font-semibold text-[#082B4C] sm:px-2.5 sm:text-xs"
+                        title={s.name || ""}
+                      >
+                        {s.name || "—"}
+                      </td>
+                      <td className="truncate px-2 py-3 text-[11px] sm:px-2.5 sm:text-xs">
+                        {s.cls || "—"}
+                      </td>
+                      <td className="truncate px-2 py-3 text-[11px] sm:px-2.5 sm:text-xs">
+                        {s.phone || "—"}
+                      </td>
+                      <td className="truncate px-2 py-3 text-[11px] sm:px-2.5 sm:text-xs">
+                        {money(s.fee)}
+                      </td>
+                      <td className="px-2 py-3 sm:px-2.5">
+                        <span
+                          className={`rounded-full px-2 py-1 text-[10px] font-bold ${s.active === false ? "bg-slate-200 text-slate-600" : "bg-emerald-100 text-emerald-700"}`}
+                        >
+                          {s.active === false ? "Left" : "Active"}
+                        </span>
+                      </td>
+                      <td className="px-2 py-3 sm:px-2.5">
+                        <button
+                          onClick={() => setSelected(s)}
+                          className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-[#082B4C] hover:text-[#E5A000] sm:text-xs"
+                        >
+                          <Eye size={14} />
+                          View
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-
-            {visible.length === 0 && (
-              <p className="p-8 text-center text-sm text-slate-500">
-                No admissions found. Change the search or filters.
+            {!visible.length && (
+              <p className="p-10 text-center text-sm text-slate-500">
+                {students.length
+                  ? "No admissions match your filters."
+                  : "No student records found. Add students from Student Details first."}
               </p>
             )}
           </div>
-
-          <p className="text-xs text-slate-500">Note: Currently displaying sample data.</p>
         </section>
       </main>
+      {selected && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setSelected(null)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between bg-[#082B4C] px-5 py-4 text-white">
+              <div>
+                <h2 className="text-lg font-bold">
+                  Complete Admission Details
+                </h2>
+                <p className="text-xs text-blue-100">
+                  {selected.name || "Student"}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelected(null)}
+                className="rounded-lg p-2 hover:bg-white/10"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className="space-y-5 p-5">
+              <div>
+                <h3 className="mb-3 font-bold text-[#082B4C]">
+                  Personal Details
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Detail label="Student Name" value={selected.name} />
+                  <Detail
+                    label="Date of Birth"
+                    value={dateText(selected.dob)}
+                  />
+                  <Detail label="Gender" value={selected.gender} />
+                  <Detail label="Blood Group" value={selected.bloodGroup} />
+                </div>
+              </div>
+              <div>
+                <h3 className="mb-3 font-bold text-[#082B4C]">
+                  Academic Details
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Detail label="Class" value={selected.cls} />
+                  <Detail label="School" value={selected.school} />
+                  <Detail label="Board" value={selected.board} />
+                  <Detail label="Medium" value={selected.medium} />
+                  <Detail label="Academic Year" value={selected.academicYear} />
+                  <Detail
+                    label="Previous School"
+                    value={selected.previousSchool}
+                  />
+                </div>
+              </div>
+              <div>
+                <h3 className="mb-3 font-bold text-[#082B4C]">
+                  Parent & Contact Details
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Detail
+                    label="Parent / Guardian"
+                    value={selected.parentName}
+                  />
+                  <Detail label="Father's Name" value={selected.fatherName} />
+                  <Detail label="Mother's Name" value={selected.motherName} />
+                  <Detail label="Student Mobile" value={selected.phone} />
+                  <Detail label="Parent Mobile" value={selected.parentPhone} />
+                  <Detail
+                    label="Alternate Mobile"
+                    value={selected.alternatePhone}
+                  />
+                  <Detail label="Email" value={selected.email} />
+                </div>
+              </div>
+              <div>
+                <h3 className="mb-3 font-bold text-[#082B4C]">
+                  Address Details
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Detail label="Address" value={selected.address} />
+                  <Detail label="Area" value={selected.area} />
+                  <Detail label="Pincode" value={selected.pincode} />
+                </div>
+              </div>
+              <div>
+                <h3 className="mb-3 font-bold text-[#082B4C]">
+                  Fee & Admission Details
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Detail label="Monthly Fee" value={money(selected.fee)} />
+                  <Detail
+                    label="Admission Fee"
+                    value={money(selected.admissionFee)}
+                  />
+                  <Detail label="Discount" value={money(selected.discount)} />
+                  <Detail
+                    label="Admission Date"
+                    value={dateText(admissionDate(selected))}
+                  />
+                  <Detail
+                    label="Admission Payment Mode"
+                    value={selected.paymentMode}
+                  />
+                  <Detail
+                    label="Student Status"
+                    value={selected.active === false ? "Left" : "Active"}
+                  />
+                </div>
+              </div>
+              <Detail label="Remarks" value={selected.remarks} />
+              <div className="flex justify-end border-t pt-4">
+                <button
+                  onClick={() => setSelected(null)}
+                  className="rounded-lg bg-[#082B4C] px-5 py-2.5 text-sm font-semibold text-white"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
