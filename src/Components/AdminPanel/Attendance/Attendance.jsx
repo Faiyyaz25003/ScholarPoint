@@ -84,7 +84,7 @@ export default function Attendance() {
     setAttendance(
       savedAttendance && typeof savedAttendance === "object"
         ? savedAttendance
-        : {}
+        : {},
     );
     setDate(getToday());
     setAuthChecked(true);
@@ -113,10 +113,7 @@ export default function Attendance() {
     router.replace("/adminlogin");
   };
 
-  const activeStudents = useMemo(
-    () => students.filter(isActive),
-    [students]
-  );
+  const activeStudents = useMemo(() => students.filter(isActive), [students]);
 
   const dateRecords = attendance[date] || {};
 
@@ -130,8 +127,7 @@ export default function Attendance() {
         classFilter === "All" || getClass(student) === classFilter;
 
       const studentStatus = dateRecords[student.id] || "Not Marked";
-      const attendanceMatch =
-        filter === "All" || studentStatus === filter;
+      const attendanceMatch = filter === "All" || studentStatus === filter;
 
       return nameMatch && classMatch && attendanceMatch;
     });
@@ -191,7 +187,7 @@ export default function Attendance() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div className="min-h-screen bg-[#F3F6FA]">
       <Sidebar
         onLogout={handleLogout}
         mobileOpen={mobileOpen}
@@ -206,13 +202,15 @@ export default function Attendance() {
 
         <section className="space-y-6 p-4 sm:p-6 lg:p-8">
           {/* Header */}
-          <div className="flex flex-col gap-4 rounded-2xl bg-[#082B4C] p-6 text-white sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex flex-col gap-5 overflow-hidden rounded-3xl bg-gradient-to-br from-[#082B4C] via-[#0B3B63] to-[#124B70] p-6 text-white shadow-lg sm:flex-row sm:items-center sm:justify-between sm:p-7">
             <div>
               <div className="flex items-center gap-2">
                 <ClipboardCheck size={25} className="text-[#E5A000]" />
-                <h1 className="text-2xl font-extrabold">Attendance</h1>
+                <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+                  Attendance
+                </h1>
               </div>
-              <p className="mt-2 text-sm text-blue-100">
+              <p className="mt-2 text-sm text-blue-100/90">
                 Manage daily student attendance
               </p>
             </div>
@@ -226,7 +224,7 @@ export default function Attendance() {
                   setDate(event.target.value);
                   setSavedMessage("");
                 }}
-                className={`${field} mt-1 min-w-[175px] text-slate-700`}
+                className="mt-1 min-w-[185px] rounded-xl border border-white/20 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-[#E5A000] focus:ring-2 focus:ring-[#E5A000]/30"
               />
             </label>
           </div>
@@ -270,11 +268,13 @@ export default function Attendance() {
                       <p className="text-sm font-medium text-slate-500">
                         {item.title}
                       </p>
-                      <p className={`mt-2 text-2xl font-extrabold ${item.color}`}>
+                      <p
+                        className={`mt-2 text-2xl font-extrabold ${item.color}`}
+                      >
                         {item.value}
                       </p>
                     </div>
-                    <div className="rounded-xl bg-slate-100 p-3">
+                    <div className="rounded-2xl bg-slate-50 p-3">
                       <Icon size={23} className={item.color} />
                     </div>
                   </div>
@@ -283,12 +283,51 @@ export default function Attendance() {
             })}
           </div>
 
+          {/* Attendance completion */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-bold text-[#082B4C]">
+                  Attendance Progress
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  {counts.Present + counts.Absent + counts.Leave} out of{" "}
+                  {activeStudents.length} students marked
+                </p>
+              </div>
+              <span className="rounded-full bg-blue-50 px-3 py-1.5 text-sm font-bold text-[#082B4C]">
+                {activeStudents.length
+                  ? Math.round(
+                      ((counts.Present + counts.Absent + counts.Leave) /
+                        activeStudents.length) *
+                        100,
+                    )
+                  : 0}
+                % Complete
+              </span>
+            </div>
+            <div className="h-3 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#E5A000] to-emerald-500 transition-all duration-300"
+                style={{
+                  width: `${
+                    activeStudents.length
+                      ? ((counts.Present + counts.Absent + counts.Leave) /
+                          activeStudents.length) *
+                        100
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+          </div>
+
           {/* Attendance table */}
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex flex-col gap-4 border-b border-slate-100 p-5">
+            <div className="flex flex-col gap-4 border-b border-slate-100 p-5 sm:p-6">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                  <h2 className="text-lg font-bold text-[#082B4C]">
+                  <h2 className="text-lg font-extrabold tracking-tight text-[#082B4C]">
                     Daily Attendance Register
                   </h2>
                   <p className="mt-1 text-xs text-slate-500">
@@ -300,14 +339,14 @@ export default function Attendance() {
                   <button
                     type="button"
                     onClick={() => markAll("Present")}
-                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
+                    className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100"
                   >
                     Mark All Present
                   </button>
                   <button
                     type="button"
                     onClick={() => markAll("Absent")}
-                    className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
+                    className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-700 transition hover:bg-red-100"
                   >
                     Mark All Absent
                   </button>
@@ -376,7 +415,7 @@ export default function Attendance() {
                     return (
                       <tr
                         key={student.id}
-                        className="transition hover:bg-amber-50/50"
+                        className="transition-colors hover:bg-amber-50/70"
                       >
                         <td className="px-5 py-4 font-semibold text-[#082B4C]">
                           {getName(student)}
@@ -431,7 +470,7 @@ export default function Attendance() {
               </p>
             )}
 
-            <div className="flex flex-col gap-3 border-t bg-slate-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-slate-500">
                 {counts.Present} Present · {counts.Absent} Absent ·{" "}
                 {counts.Leave} Leave · {counts["Not Marked"]} Not Marked
@@ -447,7 +486,7 @@ export default function Attendance() {
                   type="button"
                   onClick={saveAttendance}
                   disabled={!date}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-[#E5A000] px-5 py-2.5 text-sm font-bold text-[#082B4C] shadow-sm transition hover:bg-amber-400 disabled:opacity-50"
+                  className="flex items-center justify-center gap-2 rounded-xl bg-[#E5A000] px-5 py-3 text-sm font-extrabold text-[#082B4C] shadow-sm transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Save size={17} />
                   Save Attendance
@@ -456,7 +495,7 @@ export default function Attendance() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-xs leading-5 text-blue-800">
+          <div className="rounded-2xl border border-blue-100 bg-blue-50 p-4 text-xs leading-5 text-blue-800">
             Attendance is saved date-wise in this browser. It uses the students
             stored under <strong>scholarpoint_students_v1</strong>. Data is not
             synced between devices unless a backend/database is connected.
