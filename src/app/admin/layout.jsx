@@ -9,7 +9,7 @@ import Sidebar from "@/Components/AdminPanel/Sidebar/Sidebar";
 import Navbar from "@/Components/AdminPanel/Navbar/Navbar";
 
 // Yahan apna password change karein
-const ADMIN_PAGE_PASSWORD = "ChangeMe@123";
+const ADMIN_PAGE_PASSWORD = "scholarpoint@2015";
 
 export default function AdminLayout({ children }) {
   const pathname = usePathname();
