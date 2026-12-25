@@ -2,8 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Download, Eye, X } from "lucide-react";
-import Sidebar from "../Sidebar/Sidebar";
-import Navbar from "../Navbar/Navbar";
+// import Sidebar from "../Sidebar/Sidebar";
+// import Navbar from "../Navbar/Navbar";
 
 const KEY = "scholarpoint_students_v1";
 const classes = [
@@ -201,16 +201,6 @@ export default function Admissions() {
   if (!authChecked) return null;
   return (
     <div className="min-h-screen bg-slate-100">
-      <Sidebar
-        onLogout={handleLogout}
-        mobileOpen={mobileOpen}
-        onClose={() => setMobileOpen(false)}
-      />
-      <main className="min-h-screen md:ml-64">
-        <Navbar
-          onLogout={handleLogout}
-          onMenuClick={() => setMobileOpen(true)}
-        />
         <section className="space-y-6 p-4 sm:p-6 lg:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#082B4C] p-6 text-white">
             <div>
@@ -351,7 +341,6 @@ export default function Admissions() {
             )}
           </div>
         </section>
-      </main>
       {selected && (
         <div
           className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4"
