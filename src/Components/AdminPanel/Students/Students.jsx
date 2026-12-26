@@ -12,6 +12,7 @@ import {
   Wallet,
   CalendarDays,
   History,
+  Printer,
 } from "lucide-react";
 
 import AddStudentForm from "../AddStudentForm/AddStudentForm";
@@ -405,6 +406,79 @@ export default function FeesUpdate() {
   const prepaidForSelectedMonth = Math.max(0, currentMonthNet);
   const outstandingForSelectedMonth = Math.max(0, -currentMonthNet);
 
+  // Build a complete month-by-month ledger for the selected student.
+  const allMonthsHistory = useMemo(() => {
+    if (!selectedStudent || !paidMonth) return [];
+
+    const studentId = getStudentId(selectedStudent);
+    const paymentMonths = Object.keys(payments)
+      .filter((key) => key.endsWith(`:${studentId}`))
+      .map((key) => key.split(":")[0])
+      .filter((month) => getMonthNumber(month) > 0);
+
+    const admissionDate = selectedStudent.admissionDate
+      ? new Date(selectedStudent.admissionDate)
+      : null;
+    const admissionMonth = admissionDate && !Number.isNaN(admissionDate.getTime())
+      ? getMonthNumber(
+          `${admissionDate.getFullYear()}-${String(admissionDate.getMonth() + 1).padStart(2, "0")}`
+        )
+      : 0;
+    const firstMonthCandidates = [
+      ...paymentMonths.map(getMonthNumber),
+      admissionMonth,
+    ].filter((value) => value > 0);
+    const firstMonth = firstMonthCandidates.length
+      ? Math.min(...firstMonthCandidates)
+      : selectedMonthNumber;
+
+    const nowParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+    }).format(new Date());
+    const lastMonth = Math.max(
+      selectedMonthNumber,
+      getMonthNumber(nowParts)
+    );
+
+    if (!firstMonth || lastMonth < firstMonth) return [];
+
+    let runningBalance = 0;
+    const rows = [];
+
+    for (let monthNumber = firstMonth; monthNumber <= lastMonth; monthNumber += 1) {
+      const year = Math.floor((monthNumber - 1) / 12);
+      const month = String(((monthNumber - 1) % 12) + 1).padStart(2, "0");
+      const monthKey = `${year}-${month}`;
+      const record = payments[makePaymentKey(monthKey, studentId)];
+      const entries = (Array.isArray(record?.entries) ? record.entries : [])
+        .filter((entry) => (entry.feeType || "Monthly") === selectedFeeType)
+        .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+
+      const openingBalance = runningBalance;
+      const feeAmount = selectedFee;
+      const monthPaid = entries.reduce(
+        (sum, entry) => sum + (Number(entry.amount) || 0),
+        0
+      );
+      runningBalance = openingBalance + monthPaid - feeAmount;
+
+      rows.push({
+        month: monthKey,
+        fee: feeAmount,
+        openingBalance,
+        payable: Math.max(0, feeAmount - openingBalance),
+        paid: monthPaid,
+        prepaid: Math.max(0, runningBalance),
+        outstanding: Math.max(0, -runningBalance),
+        entries,
+      });
+    }
+
+    return rows.reverse();
+  }, [selectedStudent, paidMonth, payments, selectedFeeType, selectedFee, selectedMonthNumber]);
+
   const selectStudent = (id) => {
     const student = students.find(
       (item) => getStudentId(item) === String(id)
@@ -525,6 +599,85 @@ export default function FeesUpdate() {
     } catch (err) {
       setError(err.message || "Unable to refresh payment history.");
     }
+  };
+
+  const printReceipt = (entry) => {
+    if (!selectedStudent || !entry) return;
+
+    const escapeHtml = (value) =>
+      String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      }[char]));
+
+    const receiptNo = entry.id || `SP-${entry.month || paidMonth}-${Date.now()}`;
+    const monthLabel = (() => {
+      const [year, mm] = String(entry.month || paidMonth).split("-");
+      return `${months.find(([m]) => m === mm)?.[1] || mm} ${year}`;
+    })();
+
+    const printWindow = window.open("", "_blank", "width=760,height=850");
+    if (!printWindow) {
+      setError("Receipt popup blocked. Please allow popups and try again.");
+      return;
+    }
+
+    printWindow.document.write(`
+      <!doctype html>
+      <html>
+        <head>
+          <title>Fee Receipt - ${escapeHtml(receiptNo)}</title>
+          <meta charset="utf-8" />
+          <style>
+            * { box-sizing: border-box; }
+            body { font-family: Arial, sans-serif; color: #1e293b; padding: 32px; }
+            .receipt { max-width: 680px; margin: auto; border: 2px solid #082B4C; padding: 28px; }
+            .head { text-align: center; border-bottom: 3px solid #E5A000; padding-bottom: 18px; }
+            h1 { color: #082B4C; margin: 0 0 6px; font-size: 27px; }
+            .muted { color: #64748b; font-size: 12px; }
+            .title { text-align: center; margin: 22px 0; color: #082B4C; font-size: 18px; font-weight: bold; letter-spacing: 1px; }
+            .meta { display: flex; justify-content: space-between; gap: 16px; font-size: 13px; margin-bottom: 18px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 14px; }
+            td { padding: 12px 10px; border: 1px solid #cbd5e1; font-size: 14px; }
+            td:first-child { width: 42%; background: #f8fafc; font-weight: bold; }
+            .amount { margin-top: 18px; padding: 16px; background: #fef3c7; color: #082B4C; font-size: 22px; font-weight: bold; text-align: right; }
+            .foot { display: flex; justify-content: space-between; margin-top: 65px; font-size: 12px; }
+            @media print { body { padding: 0; } .receipt { border: 2px solid #082B4C; } }
+          </style>
+        </head>
+        <body>
+          <div class="receipt">
+            <div class="head">
+              <h1>SCHOLAR POINT</h1>
+              <div class="muted">Tuition Classes · Fee Payment Receipt</div>
+            </div>
+            <div class="title">PAYMENT RECEIPT</div>
+            <div class="meta">
+              <span><b>Receipt No:</b> ${escapeHtml(receiptNo)}</span>
+              <span><b>Date:</b> ${escapeHtml(entry.date || "—")}</span>
+            </div>
+            <table>
+              <tr><td>Student Name</td><td>${escapeHtml(selectedStudent.name)}</td></tr>
+              <tr><td>Class</td><td>${escapeHtml(selectedStudent.cls || "—")}</td></tr>
+              <tr><td>Parent / Contact</td><td>${escapeHtml(selectedStudent.parentName || selectedStudent.parentPhone || selectedStudent.phone || "—")}</td></tr>
+              <tr><td>Fee Month</td><td>${escapeHtml(monthLabel)}</td></tr>
+              <tr><td>Fee Type</td><td>${escapeHtml(entry.feeType || selectedFeeType)}</td></tr>
+              <tr><td>Payment Mode</td><td>${escapeHtml(entry.mode || "—")}</td></tr>
+            </table>
+            <div class="amount">Amount Received: ${escapeHtml(money(entry.amount))}</div>
+            <div class="foot">
+              <span>Thank you for your payment.</span>
+              <span>Authorized Signature</span>
+            </div>
+          </div>
+          <script>window.onload = () => window.print();</script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
   };
 
   if (!authChecked) return null;
@@ -977,59 +1130,94 @@ export default function FeesUpdate() {
                     {paymentSaving ? "Saving Payment..." : "Save Payment"}
                   </button>
 
-                  {/* Payment History */}
+                  {/* Complete Month-wise Fee History */}
                   <div className="mt-5 border-t border-slate-100 pt-4">
-                    <div className="mb-3 flex items-center gap-2">
-                      <History size={17} className="text-slate-500" />
-
-                      <h3 className="text-sm font-bold text-[#082B4C]">
-                        Payment History —{" "}
-                        {
-                          months.find(
-                            ([month]) =>
-                              month === paidMonth.slice(5, 7)
-                          )?.[1]
-                        }{" "}
-                        {paidMonth.slice(0, 4)}
-                      </h3>
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <History size={17} className="text-slate-500" />
+                        <h3 className="text-sm font-bold text-[#082B4C]">
+                          Complete Fee History
+                        </h3>
+                      </div>
+                      <span className="text-xs text-slate-500">
+                        All available months · Latest first
+                      </span>
                     </div>
 
                     {paymentsLoading ? (
                       <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
-                        Loading payment history...
+                        Loading complete fee history...
                       </p>
-                    ) : paymentHistory.length ? (
-                      <div className="space-y-2">
-                        {paymentHistory.map((entry, index) => (
-                          <div
-                            key={entry.id || index}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-2.5 text-sm"
-                          >
-                            <div>
-                              <p className="font-semibold text-slate-700">
-                                {entry.mode || "Payment"}
-
-                                <span className="font-normal text-slate-400">
-                                  {" "}· {entry.date || "Date not set"}
-                                </span>
-                              </p>
-
-                              <p className="text-xs text-slate-500">
-                                {entry.feeType || "Fee"} payment
-                              </p>
-                            </div>
-
-                            <strong className="text-emerald-700">
-                              {money(entry.amount)}
-                            </strong>
-                          </div>
-                        ))}
+                    ) : allMonthsHistory.length ? (
+                      <div className="overflow-x-auto rounded-xl border border-slate-200">
+                        <table className="min-w-[760px] w-full text-left text-xs">
+                          <thead className="bg-[#082B4C] text-white">
+                            <tr>
+                              <th className="px-3 py-3">Month</th>
+                              <th className="px-3 py-3">Fee</th>
+                              <th className="px-3 py-3">Opening Balance</th>
+                              <th className="px-3 py-3">Paid</th>
+                              <th className="px-3 py-3">Prepaid</th>
+                              <th className="px-3 py-3">Outstanding</th>
+                              <th className="px-3 py-3">Receipts</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {allMonthsHistory.map((row) => {
+                              const [year, mm] = row.month.split("-");
+                              const monthLabel = `${months.find(([m]) => m === mm)?.[1] || mm} ${year}`;
+                              return (
+                                <tr key={row.month} className="border-t border-slate-100 even:bg-slate-50">
+                                  <td className="whitespace-nowrap px-3 py-3 font-semibold text-[#082B4C]">
+                                    {monthLabel}
+                                  </td>
+                                  <td className="whitespace-nowrap px-3 py-3">{money(row.fee)}</td>
+                                  <td className={`whitespace-nowrap px-3 py-3 ${row.openingBalance < 0 ? "text-red-700" : "text-emerald-700"}`}>
+                                    {row.openingBalance < 0 ? `-${money(Math.abs(row.openingBalance))}` : money(row.openingBalance)}
+                                  </td>
+                                  <td className="whitespace-nowrap px-3 py-3 font-semibold text-emerald-700">
+                                    {money(row.paid)}
+                                  </td>
+                                  <td className="whitespace-nowrap px-3 py-3 font-semibold text-emerald-700">
+                                    {money(row.prepaid)}
+                                  </td>
+                                  <td className="whitespace-nowrap px-3 py-3 font-semibold text-red-700">
+                                    {money(row.outstanding)}
+                                  </td>
+                                  <td className="px-3 py-3">
+                                    {row.entries.length ? (
+                                      <div className="flex flex-col gap-1.5">
+                                        {row.entries.map((entry, index) => (
+                                          <button
+                                            key={entry.id || index}
+                                            type="button"
+                                            onClick={() => printReceipt(entry)}
+                                            className="inline-flex w-fit items-center gap-1 rounded-md border border-[#E5A000] px-2 py-1 font-semibold text-[#082B4C] hover:bg-amber-50"
+                                          >
+                                            <Printer size={13} />
+                                            Receipt {index + 1}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <span className="text-slate-400">No payment</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
                       </div>
                     ) : (
                       <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
-                        No payment recorded for this month yet.
+                        No fee history found for this student yet.
                       </p>
                     )}
+
+                    <p className="mt-2 text-xs text-slate-500">
+                      Receipt opens in a print-ready window. Choose Save as PDF in the print dialog to keep a PDF copy.
+                    </p>
                   </div>
                 </>
               ) : (
@@ -1064,7 +1252,6 @@ export default function FeesUpdate() {
     </div>
   );
 }
-
 
 
 // "use client";
