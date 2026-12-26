@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Download, Eye, X } from "lucide-react";
+import { Search, Download, Eye, X, Pencil, Trash2, Save } from "lucide-react";
 // import Sidebar from "../Sidebar/Sidebar";
 // import Navbar from "../Navbar/Navbar";
 
@@ -57,6 +57,9 @@ export default function Admissions() {
   const [cls, setCls] = useState("All");
   const [month, setMonth] = useState("");
   const [selected, setSelected] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [editForm, setEditForm] = useState({});
+  const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
     if (sessionStorage.getItem("scholarpoint_admin") !== "true") {
@@ -124,6 +127,139 @@ export default function Admissions() {
   const handleLogout = () => {
     sessionStorage.removeItem("scholarpoint_admin");
     router.replace("/adminlogin");
+  };
+
+  const startEditing = () => {
+    if (!selected) return;
+    setEditForm({
+      name: selected.name || "",
+      dob: selected.dob ? String(selected.dob).slice(0, 10) : "",
+      gender: selected.gender || "",
+      bloodGroup: selected.bloodGroup || "",
+      cls: selected.cls || "KG",
+      school: selected.school || "",
+      board: selected.board || "SSC State Board",
+      medium: selected.medium || "English",
+      academicYear: selected.academicYear || "",
+      phone: selected.phone || "",
+      parentName: selected.parentName || "",
+      fatherName: selected.fatherName || "",
+      motherName: selected.motherName || "",
+      parentPhone: selected.parentPhone || "",
+      alternatePhone: selected.alternatePhone || "",
+      email: selected.email || "",
+      address: selected.address || "",
+      area: selected.area || "",
+      pincode: selected.pincode || "",
+      fee: selected.fee ?? "",
+      feeType: selected.feeType || "Monthly Fees",
+      discount: selected.discount ?? 0,
+      paymentMode: selected.paymentMode || "Cash",
+      admissionDate: selected.admissionDate ? String(selected.admissionDate).slice(0, 10) : "",
+      previousSchool: selected.previousSchool || "",
+      remarks: selected.remarks || "",
+      status: selected.status || (selected.active === false ? "Inactive" : "Active"),
+      active: selected.active !== false,
+    });
+    setEditing(true);
+  };
+
+  const updateField = (e) => {
+    const { name, value } = e.target;
+    setEditForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const saveStudent = async (e) => {
+    e.preventDefault();
+    if (!selected?._id) {
+      alert("Student database ID not found. Please reload the page.");
+      return;
+    }
+    if (!/^[0-9]{10}$/.test(editForm.phone) ||
+        !/^[0-9]{10}$/.test(editForm.parentPhone)) {
+      alert("Student aur parent mobile number 10 digits ka hona chahiye.");
+      return;
+    }
+    if (editForm.alternatePhone && !/^[0-9]{10}$/.test(editForm.alternatePhone)) {
+      alert("Alternate mobile number 10 digits ka hona chahiye.");
+      return;
+    }
+    if (editForm.pincode && !/^[0-9]{6}$/.test(editForm.pincode)) {
+      alert("Pincode 6 digits ka hona chahiye.");
+      return;
+    }
+
+    try {
+      setActionLoading(true);
+      const token = sessionStorage.getItem("scholarpoint_token");
+      const payload = {
+        ...editForm,
+        dob: editForm.dob || null,
+        admissionDate: editForm.admissionDate || null,
+        fee: Number(editForm.fee),
+        discount: Number(editForm.discount || 0),
+        monthlyFee: editForm.feeType === "Monthly Fees" ? Number(editForm.fee) : 0,
+        yearlyFee: editForm.feeType === "Yearly Fees" ? Number(editForm.fee) : 0,
+        active: editForm.status === "Active",
+        status: editForm.status,
+      };
+      const response = await fetch(`${API_URL}/api/students/${selected._id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Student update failed.");
+      }
+      const updated = data.student;
+      setStudents((prev) => prev.map((s) => String(s._id) === String(updated._id) ? updated : s));
+      setSelected(updated);
+      setEditing(false);
+      window.dispatchEvent(new Event("scholarpoint-data-change"));
+      alert("Student updated successfully!");
+    } catch (error) {
+      console.error("Update student error:", error);
+      alert(error.message || "Unable to update student.");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const deleteStudent = async () => {
+    if (!selected?._id) {
+      alert("Student database ID not found. Please reload the page.");
+      return;
+    }
+    if (!window.confirm(`Are you sure you want to permanently delete ${selected.name || "this student"}?`)) return;
+
+    try {
+      setActionLoading(true);
+      const token = sessionStorage.getItem("scholarpoint_token");
+      const response = await fetch(`${API_URL}/api/students/${selected._id}`, {
+        method: "DELETE",
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Student deletion failed.");
+      }
+      setStudents((prev) => prev.filter((s) => String(s._id) !== String(selected._id)));
+      setSelected(null);
+      setEditing(false);
+      window.dispatchEvent(new Event("scholarpoint-data-change"));
+      alert("Student deleted successfully!");
+    } catch (error) {
+      console.error("Delete student error:", error);
+      alert(error.message || "Unable to delete student.");
+    } finally {
+      setActionLoading(false);
+    }
   };
   const rows = useMemo(
     () =>
@@ -426,9 +562,70 @@ export default function Admissions() {
               </button>
             </div>
             <div className="space-y-5 p-5">
-              <div>
-                <h3 className="mb-3 font-bold text-[#082B4C]">
-                  Personal Details
+              {editing ? (
+                <form onSubmit={saveStudent} className="space-y-5">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {[
+                      ["name", "Student Name"], ["dob", "Date of Birth", "date"],
+                      ["gender", "Gender"], ["bloodGroup", "Blood Group"],
+                      ["school", "School"], ["academicYear", "Academic Year"],
+                      ["phone", "Student Mobile"], ["parentName", "Parent / Guardian"],
+                      ["fatherName", "Father Name"], ["motherName", "Mother Name"],
+                      ["parentPhone", "Parent Mobile"], ["alternatePhone", "Alternate Mobile"],
+                      ["email", "Email"], ["address", "Address"], ["area", "Area"],
+                      ["pincode", "Pincode"], ["fee", "Fee Amount", "number"],
+                      ["discount", "Discount", "number"], ["admissionDate", "Admission Date", "date"],
+                      ["previousSchool", "Previous School"], ["remarks", "Remarks"],
+                    ].map(([name, label, type = "text"]) => (
+                      <label key={name} className="block">
+                        <span className="mb-1 block text-xs font-medium text-slate-600">{label}</span>
+                        <input
+                          name={name}
+                          type={type}
+                          value={editForm[name] ?? ""}
+                          onChange={updateField}
+                          className={field}
+                          required={["name", "phone", "parentName", "parentPhone", "fee"].includes(name)}
+                        />
+                      </label>
+                    ))}
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-medium text-slate-600">Class</span>
+                      <select name="cls" value={editForm.cls} onChange={updateField} className={field}>
+                        {classes.map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    </label>
+                    {[
+                      ["board", "Board", ["SSC State Board", "CBSE", "ICSE", "Other"]],
+                      ["medium", "Medium", ["English", "Urdu", "Semi-English"]],
+                      ["feeType", "Fee Type", ["Monthly Fees", "Yearly Fees"]],
+                      ["paymentMode", "Payment Mode", ["Cash", "UPI", "Google Pay", "Bank Transfer"]],
+                      ["status", "Status", ["Active", "Inactive", "Left", "Discontinued"]],
+                    ].map(([name, label, options]) => (
+                      <label key={name} className="block">
+                        <span className="mb-1 block text-xs font-medium text-slate-600">{label}</span>
+                        <select name={name} value={editForm[name]} onChange={updateField} className={field}>
+                          {options.map((option) => <option key={option} value={option}>{option}</option>)}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+                    <button type="button" onClick={() => setEditing(false)} disabled={actionLoading}
+                      className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">
+                      Cancel
+                    </button>
+                    <button type="submit" disabled={actionLoading}
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#082B4C] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+                      <Save size={16} /> {actionLoading ? "Saving..." : "Save Changes"}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <>
+                <div>
+                  <h3 className="mb-3 font-bold text-[#082B4C]">
+                    Personal Details
                 </h3>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Detail label="Student Name" value={selected.name} />
@@ -438,11 +635,11 @@ export default function Admissions() {
                   />
                   <Detail label="Gender" value={selected.gender} />
                   <Detail label="Blood Group" value={selected.bloodGroup} />
+                  </div>
                 </div>
-              </div>
-              <div>
-                <h3 className="mb-3 font-bold text-[#082B4C]">
-                  Academic Details
+                <div>
+                  <h3 className="mb-3 font-bold text-[#082B4C]">
+                    Academic Details
                 </h3>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Detail label="Class" value={selected.cls} />
@@ -512,14 +709,35 @@ export default function Admissions() {
                 </div>
               </div>
               <Detail label="Remarks" value={selected.remarks} />
-              <div className="flex justify-end border-t pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={startEditing}
+                    disabled={actionLoading}
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#E5A000] px-4 py-2.5 text-sm font-semibold text-[#082B4C] hover:bg-amber-400 disabled:opacity-60"
+                  >
+                    <Pencil size={16} /> Update
+                  </button>
+                  <button
+                    type="button"
+                    onClick={deleteStudent}
+                    disabled={actionLoading}
+                    className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+                  >
+                    <Trash2 size={16} /> {actionLoading ? "Please wait..." : "Delete"}
+                  </button>
+                </div>
                 <button
-                  onClick={() => setSelected(null)}
+                  type="button"
+                  onClick={() => { setSelected(null); setEditing(false); }}
                   className="rounded-lg bg-[#082B4C] px-5 py-2.5 text-sm font-semibold text-white"
                 >
                   Close
                 </button>
               </div>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -527,6 +745,7 @@ export default function Admissions() {
     </div>
   );
 }
+
 
 
 // "use client";
