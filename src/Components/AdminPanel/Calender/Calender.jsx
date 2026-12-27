@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import {
   CalendarDays,
   ChevronLeft,
@@ -20,7 +20,7 @@ import {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-const EVENTS_KEY = "scholarpoint_calendar_events_v1";
+const EVENTS_API = `${API_URL}/api/events`;
 
 // ================= DATE HELPERS =================
 
@@ -79,6 +79,35 @@ const getArray = (response, keys = []) => {
   return [];
 };
 
+const normalizeEvent = (event) => ({
+  ...event,
+  id: String(event._id || event.id || ""),
+  title: event.title || "",
+  date: String(event.date || "").slice(0, 10),
+  time: event.time || "",
+  description: event.description || "",
+});
+
+const readApiResponse = async (response) => {
+  const text = await response.text();
+
+  let data = {};
+
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error("Invalid response received from server.");
+    }
+  }
+
+  if (!response.ok) {
+    throw new Error(data.message || `Request failed (${response.status})`);
+  }
+
+  return data;
+};
+
 const getStudentId = (student) => {
   return String(student?._id || student?.id || "");
 };
@@ -110,9 +139,6 @@ const getStudentFee = (student) => {
 };
 
 // ================= FEE DUE DATE =================
-
-// Monthly: admission date day of every month.
-// Yearly: admission month and day every year.
 
 const getStudentDueDate = (student, year, month) => {
   const admissionDate = student.admissionDate || student.createdAt;
@@ -183,7 +209,6 @@ const isStudentPaid = (student, payments, dueDate) => {
     const paymentMonth = getPaymentMonth(payment);
 
     if (yearly) {
-      // Yearly payments may use YYYY-01 convention.
       return paymentMonth.startsWith(dueYear);
     }
 
@@ -214,8 +239,43 @@ export default function Calender() {
   const [form, setForm] = useState(emptyForm());
 
   const [search, setSearch] = useState("");
+
   const [loading, setLoading] = useState(true);
+  const [eventsLoading, setEventsLoading] = useState(true);
+
   const [apiError, setApiError] = useState("");
+  const [eventError, setEventError] = useState("");
+
+  const [savingEvent, setSavingEvent] = useState(false);
+  const [deletingEventId, setDeletingEventId] = useState(null);
+
+  // ================= FETCH EVENTS =================
+
+  const fetchEvents = useCallback(async () => {
+    try {
+      setEventsLoading(true);
+      setEventError("");
+
+      const response = await fetch(EVENTS_API, {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      const data = await readApiResponse(response);
+
+      const eventList = getArray(data, ["events", "data", "result"]);
+
+      setEvents(
+        eventList.map(normalizeEvent).filter((event) => event.id && event.date),
+      );
+    } catch (error) {
+      console.error("Fetch Events Error:", error);
+
+      setEventError(error.message || "Unable to load events.");
+    } finally {
+      setEventsLoading(false);
+    }
+  }, []);
 
   // ================= INITIAL DATA =================
 
@@ -229,32 +289,12 @@ export default function Calender() {
 
     setViewDate(new Date(year, month - 1, 1));
 
-    try {
-      const saved = localStorage.getItem(EVENTS_KEY);
-
-      if (saved) {
-        const parsed = JSON.parse(saved);
-
-        if (Array.isArray(parsed)) {
-          setEvents(parsed);
-        }
-      }
-    } catch (error) {
-      console.error("Event localStorage error:", error);
-    }
-  }, []);
-
-  // ================= SAVE EVENTS =================
-
-  useEffect(() => {
-    if (today) {
-      localStorage.setItem(EVENTS_KEY, JSON.stringify(events));
-    }
-  }, [events, today]);
+    fetchEvents();
+  }, [fetchEvents]);
 
   // ================= FETCH STUDENTS AND PAYMENTS =================
 
-  const fetchFeeData = async () => {
+  const fetchFeeData = useCallback(async () => {
     try {
       setLoading(true);
       setApiError("");
@@ -268,16 +308,8 @@ export default function Calender() {
         }),
       ]);
 
-      if (!studentResponse.ok) {
-        throw new Error("Unable to fetch students.");
-      }
-
-      if (!paymentResponse.ok) {
-        throw new Error("Unable to fetch payments.");
-      }
-
-      const studentData = await studentResponse.json();
-      const paymentData = await paymentResponse.json();
+      const studentData = await readApiResponse(studentResponse);
+      const paymentData = await readApiResponse(paymentResponse);
 
       const studentList = getArray(studentData, ["students", "data", "result"]);
 
@@ -287,11 +319,12 @@ export default function Calender() {
       setPayments(paymentList);
     } catch (error) {
       console.error("Calendar API Error:", error);
+
       setApiError(error.message || "Unable to load fee data.");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchFeeData();
@@ -305,7 +338,7 @@ export default function Calender() {
     return () => {
       window.removeEventListener("scholarpoint-data-change", handleRefresh);
     };
-  }, []);
+  }, [fetchFeeData]);
 
   // ================= CALENDAR VALUES =================
 
@@ -397,6 +430,7 @@ export default function Calender() {
   const openAddForm = () => {
     setEditingId(null);
     setForm(emptyForm(selectedDate));
+    setEventError("");
     setFormOpen(true);
   };
 
@@ -410,53 +444,108 @@ export default function Calender() {
       description: event.description || "",
     });
 
+    setEventError("");
     setFormOpen(true);
   };
 
-  const saveEvent = (e) => {
+  // ================= SAVE EVENT API =================
+
+  const saveEvent = async (e) => {
     e.preventDefault();
 
     if (!form.title.trim() || !form.date) {
+      setEventError("Event title and date are required.");
       return;
     }
 
-    if (editingId) {
-      setEvents((previous) =>
-        previous.map((event) =>
-          event.id === editingId
-            ? {
-                ...event,
-                ...form,
-                title: form.title.trim(),
-              }
-            : event,
-        ),
-      );
-    } else {
-      setEvents((previous) => [
-        ...previous,
+    try {
+      setSavingEvent(true);
+      setEventError("");
+
+      const payload = {
+        title: form.title.trim(),
+        date: form.date,
+        time: form.time || "",
+        description: form.description.trim(),
+      };
+
+      const isEditing = Boolean(editingId);
+
+      const response = await fetch(
+        isEditing ? `${EVENTS_API}/${editingId}` : EVENTS_API,
         {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-          ...form,
-          title: form.title.trim(),
+          method: isEditing ? "PUT" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
         },
-      ]);
+      );
+
+      const data = await readApiResponse(response);
+
+      const savedEvent = normalizeEvent(data.event || data.data || data);
+
+      if (!savedEvent.id || savedEvent.id === "undefined") {
+        throw new Error("Server did not return the saved event ID.");
+      }
+
+      if (isEditing) {
+        setEvents((previous) =>
+          previous.map((event) =>
+            event.id === editingId ? savedEvent : event,
+          ),
+        );
+      } else {
+        setEvents((previous) => [...previous, savedEvent]);
+      }
+
+      setSelectedDate(payload.date);
+
+      const [y, m] = payload.date.split("-").map(Number);
+
+      setViewDate(new Date(y, m - 1, 1));
+
+      setFormOpen(false);
+      setEditingId(null);
+      setForm(emptyForm());
+
+      window.dispatchEvent(new Event("scholarpoint-data-change"));
+    } catch (error) {
+      console.error("Save Event Error:", error);
+
+      setEventError(error.message || "Unable to save event.");
+    } finally {
+      setSavingEvent(false);
     }
-
-    setSelectedDate(form.date);
-
-    const [y, m] = form.date.split("-").map(Number);
-
-    setViewDate(new Date(y, m - 1, 1));
-
-    setFormOpen(false);
-    setEditingId(null);
-    setForm(emptyForm());
   };
 
-  const deleteEvent = (id) => {
-    if (window.confirm("Are you sure you want to delete this event?")) {
+  // ================= DELETE EVENT API =================
+
+  const deleteEvent = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this event?")) {
+      return;
+    }
+
+    try {
+      setDeletingEventId(id);
+      setEventError("");
+
+      const response = await fetch(`${EVENTS_API}/${id}`, {
+        method: "DELETE",
+      });
+
+      await readApiResponse(response);
+
       setEvents((previous) => previous.filter((event) => event.id !== id));
+
+      window.dispatchEvent(new Event("scholarpoint-data-change"));
+    } catch (error) {
+      console.error("Delete Event Error:", error);
+
+      setEventError(error.message || "Unable to delete event.");
+    } finally {
+      setDeletingEventId(null);
     }
   };
 
@@ -512,8 +601,6 @@ export default function Calender() {
             </div>
           </div>
 
-          {/* ONLY TOP ADD EVENT BUTTON */}
-
           <button
             type="button"
             onClick={openAddForm}
@@ -524,7 +611,7 @@ export default function Calender() {
           </button>
         </div>
 
-        {/* ================= API ERROR ================= */}
+        {/* ================= FEE API ERROR ================= */}
 
         {apiError && (
           <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -537,6 +624,32 @@ export default function Calender() {
               className="ml-auto font-bold underline"
             >
               Retry
+            </button>
+          </div>
+        )}
+
+        {/* ================= EVENT API ERROR ================= */}
+
+        {eventError && (
+          <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <AlertCircle size={18} />
+
+            <span className="flex-1">{eventError}</span>
+
+            <button
+              type="button"
+              onClick={fetchEvents}
+              className="font-bold underline"
+            >
+              Retry
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setEventError("")}
+              aria-label="Close error"
+            >
+              <X size={17} />
             </button>
           </div>
         )}
@@ -616,20 +729,18 @@ export default function Calender() {
                       key={day}
                       onClick={() => selectDate(day)}
                       className={`relative flex min-h-14 flex-col items-center justify-center rounded-xl text-sm font-semibold transition sm:min-h-20
-                      ${
-                        isSelected
-                          ? "bg-[#082B4C] text-white shadow-md"
-                          : "text-slate-700 hover:bg-amber-50"
-                      }
-                      ${
-                        isToday && !isSelected
-                          ? "border-2 border-[#E5A000] text-[#082B4C]"
-                          : ""
-                      }`}
+                    ${
+                      isSelected
+                        ? "bg-[#082B4C] text-white shadow-md"
+                        : "text-slate-700 hover:bg-amber-50"
+                    }
+                    ${
+                      isToday && !isSelected
+                        ? "border-2 border-[#E5A000] text-[#082B4C]"
+                        : ""
+                    }`}
                     >
                       <span>{day}</span>
-
-                      {/* FEE AND EVENT INDICATORS */}
 
                       {(hasEvents || hasFees) && (
                         <div className="mt-1 flex items-center gap-1">
@@ -650,8 +761,6 @@ export default function Calender() {
                           )}
                         </div>
                       )}
-
-                      {/* NUMBER OF STUDENTS */}
 
                       {hasFees && (
                         <span
@@ -717,7 +826,7 @@ export default function Calender() {
                   </p>
                 </div>
 
-                {/* LOADING */}
+                {/* FEE LOADING */}
 
                 {loading ? (
                   <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
@@ -823,9 +932,26 @@ export default function Calender() {
                         <h3 className="font-bold text-[#082B4C]">
                           Scheduled Events
                         </h3>
+
+                        {eventsLoading && (
+                          <Loader2
+                            size={15}
+                            className="animate-spin text-slate-400"
+                          />
+                        )}
                       </div>
 
-                      {selectedEvents.length === 0 ? (
+                      {eventsLoading ? (
+                        <div className="flex items-center justify-center rounded-xl bg-slate-50 p-6">
+                          <Loader2
+                            size={22}
+                            className="animate-spin text-[#082B4C]"
+                          />
+                          <span className="ml-2 text-sm text-slate-500">
+                            Loading events...
+                          </span>
+                        </div>
+                      ) : selectedEvents.length === 0 ? (
                         <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
                           <CalendarCheck
                             size={28}
@@ -861,7 +987,8 @@ export default function Calender() {
                                   <button
                                     type="button"
                                     onClick={() => openEditForm(event)}
-                                    className="rounded-lg p-2 text-blue-600 hover:bg-blue-50"
+                                    disabled={deletingEventId === event.id}
+                                    className="rounded-lg p-2 text-blue-600 hover:bg-blue-50 disabled:opacity-50"
                                     title="Edit"
                                   >
                                     <Pencil size={16} />
@@ -870,10 +997,18 @@ export default function Calender() {
                                   <button
                                     type="button"
                                     onClick={() => deleteEvent(event.id)}
-                                    className="rounded-lg p-2 text-red-500 hover:bg-red-50"
+                                    disabled={deletingEventId === event.id}
+                                    className="rounded-lg p-2 text-red-500 hover:bg-red-50 disabled:opacity-50"
                                     title="Delete"
                                   >
-                                    <Trash2 size={16} />
+                                    {deletingEventId === event.id ? (
+                                      <Loader2
+                                        size={16}
+                                        className="animate-spin"
+                                      />
+                                    ) : (
+                                      <Trash2 size={16} />
+                                    )}
                                   </button>
                                 </div>
                               </div>
@@ -902,7 +1037,10 @@ export default function Calender() {
 
                   <button
                     type="button"
-                    onClick={() => setFormOpen(false)}
+                    onClick={() => {
+                      setFormOpen(false);
+                      setEventError("");
+                    }}
                     className="rounded-lg p-2 hover:bg-slate-100"
                   >
                     <X size={19} />
@@ -987,17 +1125,30 @@ export default function Calender() {
                 <div className="flex gap-2 pt-2">
                   <button
                     type="button"
-                    onClick={() => setFormOpen(false)}
-                    className="flex-1 rounded-xl border border-slate-200 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                    disabled={savingEvent}
+                    onClick={() => {
+                      setFormOpen(false);
+                      setEventError("");
+                    }}
+                    className="flex-1 rounded-xl border border-slate-200 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
                   >
                     Cancel
                   </button>
 
                   <button
                     type="submit"
-                    className="flex-1 rounded-xl bg-[#082B4C] py-3 text-sm font-bold text-white hover:bg-[#E5A000] hover:text-[#082B4C]"
+                    disabled={savingEvent}
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#082B4C] py-3 text-sm font-bold text-white hover:bg-[#E5A000] hover:text-[#082B4C] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {editingId ? "Update Event" : "Save Event"}
+                    {savingEvent && (
+                      <Loader2 size={16} className="animate-spin" />
+                    )}
+
+                    {savingEvent
+                      ? "Saving..."
+                      : editingId
+                        ? "Update Event"
+                        : "Save Event"}
                   </button>
                 </div>
               </form>
@@ -1007,73 +1158,120 @@ export default function Calender() {
 
         {/* ================= UPCOMING EVENTS ================= */}
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-          <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          {/* Header */}
+          <div className="flex flex-col justify-between gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:p-6">
             <div>
               <h2 className="text-lg font-bold text-[#082B4C]">
                 Upcoming Events
               </h2>
-
-              <p className="mt-1 text-xs text-slate-500">
-                Your future scheduled activities
+              <p className="mt-1 text-sm text-slate-500">
+                View and manage your future scheduled activities.
               </p>
             </div>
 
             <div className="relative w-full sm:max-w-xs">
               <Search
-                size={16}
+                size={17}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               />
-
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search events..."
-                className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-[#E5A000]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-700 outline-none transition focus:border-[#E5A000] focus:bg-white focus:ring-2 focus:ring-amber-100"
               />
             </div>
           </div>
 
-          {upcomingEvents.length === 0 ? (
-            <p className="rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-500">
-              No upcoming events found.
-            </p>
+          {/* Table Content */}
+          {eventsLoading ? (
+            <div className="flex items-center justify-center gap-3 p-12">
+              <Loader2 size={23} className="animate-spin text-[#082B4C]" />
+              <span className="text-sm font-medium text-slate-500">
+                Loading upcoming events...
+              </span>
+            </div>
+          ) : upcomingEvents.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
+              <div className="mb-3 rounded-full bg-blue-50 p-4">
+                <CalendarDays size={28} className="text-[#082B4C]" />
+              </div>
+              <h3 className="font-semibold text-[#082B4C]">
+                No Upcoming Events
+              </h3>
+              <p className="mt-1 text-sm text-slate-500">
+                There are no future events available right now.
+              </p>
+            </div>
           ) : (
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {upcomingEvents.map((event) => (
-                <button
-                  type="button"
-                  key={event.id}
-                  onClick={() => goToDate(event.date)}
-                  className="rounded-xl border border-slate-200 p-4 text-left transition hover:border-[#E5A000] hover:bg-amber-50/40"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-bold text-[#082B4C]">{event.title}</h3>
+            <div className="w-full overflow-x-auto">
+              <table className="w-full min-w-[750px] border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50">
+                    <th className="px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Event Name
+                    </th>
+                    <th className="px-5 py-4 text-center text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Event Date
+                    </th>
+                    <th className="px-5 py-4 text-center text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Event Time
+                    </th>
+                    <th className="px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Description
+                    </th>
+                  </tr>
+                </thead>
 
-                    <ChevronRight
-                      size={17}
-                      className="shrink-0 text-slate-400"
-                    />
-                  </div>
+                <tbody className="divide-y divide-slate-100">
+                  {upcomingEvents.map((event) => (
+                    <tr
+                      key={event.id}
+                      onClick={() => goToDate(event.date)}
+                      className="cursor-pointer transition-colors hover:bg-amber-50/60"
+                    >
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#082B4C]">
+                            <CalendarDays size={17} />
+                          </div>
+                          <span className="font-semibold text-[#082B4C]">
+                            {event.title}
+                          </span>
+                        </div>
+                      </td>
 
-                  <p className="mt-2 text-xs font-semibold text-[#B77900]">
-                    {formatDate(event.date)}
-                  </p>
+                      <td className="whitespace-nowrap px-5 py-4 text-center text-sm font-medium text-slate-600">
+                        {formatDate(event.date)}
+                      </td>
 
-                  {event.time && (
-                    <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
-                      <Clock size={13} />
-                      {event.time}
-                    </p>
-                  )}
+                      <td className="whitespace-nowrap px-5 py-4 text-center text-sm text-slate-600">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock size={14} className="text-slate-400" />
+                          {event.time || "-"}
+                        </span>
+                      </td>
 
-                  {event.description && (
-                    <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">
-                      {event.description}
-                    </p>
-                  )}
-                </button>
-              ))}
+                      <td className="max-w-[300px] px-5 py-4 text-sm text-slate-500">
+                        <p className="line-clamp-2">
+                          {event.description || "No description available"}
+                        </p>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Footer */}
+          {!eventsLoading && upcomingEvents.length > 0 && (
+            <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-3">
+              <p className="text-xs font-medium text-slate-500">
+                Showing {upcomingEvents.length} upcoming event
+                {upcomingEvents.length !== 1 ? "s" : ""}
+              </p>
             </div>
           )}
         </section>
