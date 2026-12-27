@@ -1,17 +1,24 @@
-
 "use client";
 
 import { useState } from "react";
 import { X, UserPlus, Save } from "lucide-react";
 
 // Backend API URL
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 // Available Classes
 const classes = [
-  "KG", "1st", "2nd", "3rd", "4th", "5th",
-  "6th", "7th", "8th", "9th", "10th",
+  "KG",
+  "1st",
+  "2nd",
+  "3rd",
+  "4th",
+  "5th",
+  "6th",
+  "7th",
+  "8th",
+  "9th",
+  "10th",
 ];
 
 // Empty Form
@@ -48,12 +55,9 @@ const emptyForm = {
 const field =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 focus:border-[#E5A000] focus:outline-none focus:ring-2 focus:ring-[#E5A000]/30";
 
-const label =
-  "mb-1.5 block text-sm font-semibold text-slate-700";
-
+const label = "mb-1.5 block text-sm font-semibold text-slate-700";
 
 export default function AddStudentForm({ onClose, onSave }) {
-
   const [form, setForm] = useState({ ...emptyForm });
   const [saving, setSaving] = useState(false);
 
@@ -66,7 +70,6 @@ export default function AddStudentForm({ onClose, onSave }) {
       [name]: value,
     }));
   };
-
 
   // ================= ADD STUDENT API =================
 
@@ -100,19 +103,13 @@ export default function AddStudentForm({ onClose, onSave }) {
     }
 
     // Alternate Phone Validation
-    if (
-      form.alternatePhone &&
-      !/^[0-9]{10}$/.test(form.alternatePhone)
-    ) {
+    if (form.alternatePhone && !/^[0-9]{10}$/.test(form.alternatePhone)) {
       alert("Enter a valid 10-digit alternate mobile number.");
       return;
     }
 
     // Pincode Validation
-    if (
-      form.pincode &&
-      !/^[0-9]{6}$/.test(form.pincode)
-    ) {
+    if (form.pincode && !/^[0-9]{6}$/.test(form.pincode)) {
       alert("Enter a valid 6-digit pincode.");
       return;
     }
@@ -125,12 +122,10 @@ export default function AddStudentForm({ onClose, onSave }) {
       return;
     }
 
+    // Discount Validation
     const discountAmount = Number(form.discount || 0);
 
-    if (
-      !Number.isFinite(discountAmount) ||
-      discountAmount < 0
-    ) {
+    if (!Number.isFinite(discountAmount) || discountAmount < 0) {
       alert("Enter a valid discount amount.");
       return;
     }
@@ -165,33 +160,24 @@ export default function AddStudentForm({ onClose, onSave }) {
     try {
       setSaving(true);
 
-      // Direct Backend API Request
-      const response = await fetch(
-        `${API_URL}/api/students`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(studentData),
-        }
-      );
+      const response = await fetch(`${API_URL}/api/students`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(studentData),
+      });
 
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        throw new Error(
-          data.message || "Unable to add student."
-        );
+        throw new Error(data.message || "Unable to add student.");
       }
 
-      // Success Message
       alert("Student added successfully!");
 
       // Notify Other Components
-      window.dispatchEvent(
-        new Event("scholarpoint-data-change")
-      );
+      window.dispatchEvent(new Event("scholarpoint-data-change"));
 
       // Return Saved MongoDB Student
       onSave?.(data.student);
@@ -201,53 +187,41 @@ export default function AddStudentForm({ onClose, onSave }) {
 
       // Close Form
       onClose?.();
-
     } catch (error) {
       console.error("Add Student API Error:", error);
 
-      alert(
-        error.message || "Something went wrong. Please try again."
-      );
-
+      alert(error.message || "Something went wrong. Please try again.");
     } finally {
       setSaving(false);
     }
   };
 
+  // ================= SECTION HELPER =================
+  // Normal functions return JSX. They are not separate
+  // React components, so inputs won't remount on typing.
 
-  // ================= REUSABLE SECTION =================
-
-  const Section = ({ title, children }) => (
+  const renderSection = (title, children) => (
     <div className="space-y-4">
-
       <h4 className="border-b border-slate-200 pb-2 text-sm font-bold uppercase tracking-wide text-[#082B4C]">
         {title}
       </h4>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {children}
-      </div>
-
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
     </div>
   );
 
+  // ================= INPUT HELPER =================
 
-  // ================= REUSABLE INPUT =================
-
-  const Input = ({
+  const renderInput = ({
     name,
     title,
     type = "text",
     required = false,
     ...props
   }) => (
-    <div>
-
+    <div key={name}>
       <label className={label}>
-        {title}{" "}
-        {required && (
-          <span className="text-red-500">*</span>
-        )}
+        {title} {required && <span className="text-red-500">*</span>}
       </label>
 
       <input
@@ -259,26 +233,15 @@ export default function AddStudentForm({ onClose, onSave }) {
         required={required}
         {...props}
       />
-
     </div>
   );
 
+  // ================= SELECT HELPER =================
 
-  // ================= REUSABLE SELECT =================
-
-  const Select = ({
-    name,
-    title,
-    options,
-    required = false,
-  }) => (
-    <div>
-
+  const renderSelect = ({ name, title, options, required = false }) => (
+    <div key={name}>
       <label className={label}>
-        {title}{" "}
-        {required && (
-          <span className="text-red-500">*</span>
-        )}
+        {title} {required && <span className="text-red-500">*</span>}
       </label>
 
       <select
@@ -288,48 +251,35 @@ export default function AddStudentForm({ onClose, onSave }) {
         onChange={update}
         required={required}
       >
-
         {options.map((option) => (
           <option key={option} value={option}>
             {option || "Select"}
           </option>
         ))}
-
       </select>
-
     </div>
   );
-
 
   // ================= FORM UI =================
 
   return (
     <div className="min-h-full bg-gray-50 p-3 sm:p-5">
-
       <div className="mx-auto w-full max-w-6xl overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-
         {/* FORM HEADER */}
 
         <div className="flex items-center justify-between bg-[#082B4C] px-5 py-4 text-white">
-
           <div className="flex items-center gap-3">
-
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E5A000] text-[#082B4C]">
               <UserPlus size={22} />
             </div>
 
             <div>
-
-              <h3 className="text-lg font-bold">
-                Add New Student
-              </h3>
+              <h3 className="text-lg font-bold">Add New Student</h3>
 
               <p className="mt-1 text-xs text-blue-100">
                 Complete student admission information
               </p>
-
             </div>
-
           </div>
 
           <button
@@ -340,301 +290,250 @@ export default function AddStudentForm({ onClose, onSave }) {
           >
             <X size={21} />
           </button>
-
         </div>
-
 
         {/* FORM BODY */}
 
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-6 p-5 sm:p-6"
-        >
-
+        <form onSubmit={handleSubmit} className="space-y-6 p-5 sm:p-6">
           {/* 1. PERSONAL DETAILS */}
 
-          <Section title="1. Personal Details">
+          {renderSection(
+            "1. Personal Details",
+            <>
+              {renderInput({
+                name: "name",
+                title: "Student Full Name",
+                required: true,
+                placeholder: "Enter student name",
+              })}
 
-            <Input
-              name="name"
-              title="Student Full Name"
-              required
-              placeholder="Enter student name"
-            />
+              {renderInput({
+                name: "dob",
+                title: "Date of Birth",
+                type: "date",
+              })}
 
-            <Input
-              name="dob"
-              title="Date of Birth"
-              type="date"
-            />
+              {renderSelect({
+                name: "gender",
+                title: "Gender",
+                options: ["", "Male", "Female", "Other"],
+              })}
 
-            <Select
-              name="gender"
-              title="Gender"
-              options={[
-                "",
-                "Male",
-                "Female",
-                "Other",
-              ]}
-            />
-
-            <Select
-              name="bloodGroup"
-              title="Blood Group"
-              options={[
-                "",
-                "A+",
-                "A-",
-                "B+",
-                "B-",
-                "AB+",
-                "AB-",
-                "O+",
-                "O-",
-              ]}
-            />
-
-          </Section>
-
+              {renderSelect({
+                name: "bloodGroup",
+                title: "Blood Group",
+                options: ["", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],
+              })}
+            </>,
+          )}
 
           {/* 2. ACADEMIC DETAILS */}
 
-          <Section title="2. Academic Details">
+          {renderSection(
+            "2. Academic Details",
+            <>
+              {renderSelect({
+                name: "cls",
+                title: "Admission Class",
+                options: classes,
+                required: true,
+              })}
 
-            <Select
-              name="cls"
-              title="Admission Class"
-              options={classes}
-              required
-            />
+              {renderInput({
+                name: "school",
+                title: "Current School Name",
+                placeholder: "Enter school name",
+              })}
 
-            <Input
-              name="school"
-              title="Current School Name"
-              placeholder="Enter school name"
-            />
+              {renderSelect({
+                name: "board",
+                title: "Board",
+                options: ["SSC State Board", "CBSE", "ICSE", "Other"],
+              })}
 
-            <Select
-              name="board"
-              title="Board"
-              options={[
-                "SSC State Board",
-                "CBSE",
-                "ICSE",
-                "Other",
-              ]}
-            />
+              {renderSelect({
+                name: "medium",
+                title: "Medium",
+                options: ["English", "Urdu", "Semi-English"],
+              })}
 
-            <Select
-              name="medium"
-              title="Medium"
-              options={[
-                "English",
-                "Urdu",
-                "Semi-English",
-              ]}
-            />
+              {renderSelect({
+                name: "academicYear",
+                title: "Academic Year",
+                options: ["2026-2027", "2027-2028", "2028-2029"],
+              })}
 
-            <Select
-              name="academicYear"
-              title="Academic Year"
-              options={[
-                "2026-2027",
-                "2027-2028",
-                "2028-2029",
-              ]}
-            />
-
-            <Input
-              name="previousSchool"
-              title="Previous School"
-              placeholder="Previous school name"
-            />
-
-          </Section>
-
+              {renderInput({
+                name: "previousSchool",
+                title: "Previous School",
+                placeholder: "Previous school name",
+              })}
+            </>,
+          )}
 
           {/* 3. CONTACT DETAILS */}
 
-          <Section title="3. Contact Details">
+          {renderSection(
+            "3. Contact Details",
+            <>
+              {renderInput({
+                name: "phone",
+                title: "Student Mobile Number",
+                type: "tel",
+                required: true,
+                placeholder: "10-digit mobile number",
+                pattern: "[0-9]{10}",
+                maxLength: 10,
+              })}
 
-            <Input
-              name="phone"
-              title="Student Mobile Number"
-              type="tel"
-              required
-              placeholder="10-digit mobile number"
-              pattern="[0-9]{10}"
-              maxLength={10}
-            />
+              {renderInput({
+                name: "parentName",
+                title: "Parent / Guardian Name",
+                required: true,
+                placeholder: "Enter parent name",
+              })}
 
-            <Input
-              name="parentName"
-              title="Parent / Guardian Name"
-              required
-              placeholder="Enter parent name"
-            />
+              {renderInput({
+                name: "fatherName",
+                title: "Father's Name",
+                placeholder: "Enter father's name",
+              })}
 
-            <Input
-              name="fatherName"
-              title="Father's Name"
-              placeholder="Enter father's name"
-            />
+              {renderInput({
+                name: "motherName",
+                title: "Mother's Name",
+                placeholder: "Enter mother's name",
+              })}
 
-            <Input
-              name="motherName"
-              title="Mother's Name"
-              placeholder="Enter mother's name"
-            />
+              {renderInput({
+                name: "parentPhone",
+                title: "Parent Mobile Number",
+                type: "tel",
+                required: true,
+                placeholder: "10-digit mobile number",
+                pattern: "[0-9]{10}",
+                maxLength: 10,
+              })}
 
-            <Input
-              name="parentPhone"
-              title="Parent Mobile Number"
-              type="tel"
-              required
-              placeholder="10-digit mobile number"
-              pattern="[0-9]{10}"
-              maxLength={10}
-            />
+              {renderInput({
+                name: "alternatePhone",
+                title: "Alternate Mobile Number",
+                type: "tel",
+                placeholder: "Optional mobile number",
+                pattern: "[0-9]{10}",
+                maxLength: 10,
+              })}
 
-            <Input
-              name="alternatePhone"
-              title="Alternate Mobile Number"
-              type="tel"
-              placeholder="Optional mobile number"
-              pattern="[0-9]{10}"
-              maxLength={10}
-            />
-
-            <Input
-              name="email"
-              title="Email Address"
-              type="email"
-              placeholder="example@gmail.com"
-            />
-
-          </Section>
-
+              {renderInput({
+                name: "email",
+                title: "Email Address",
+                type: "email",
+                placeholder: "example@gmail.com",
+              })}
+            </>,
+          )}
 
           {/* 4. ADDRESS DETAILS */}
 
-          <Section title="4. Address Details">
+          {renderSection(
+            "4. Address Details",
+            <>
+              <div className="sm:col-span-2">
+                <label className={label}>Full Residential Address</label>
 
-            <div className="sm:col-span-2">
+                <textarea
+                  className={field}
+                  name="address"
+                  value={form.address}
+                  onChange={update}
+                  rows={3}
+                  placeholder="Enter complete residential address"
+                />
+              </div>
 
-              <label className={label}>
-                Full Residential Address
-              </label>
+              {renderInput({
+                name: "area",
+                title: "Area / Locality",
+                placeholder: "Asalpha, Saki Naka etc.",
+              })}
 
-              <textarea
-                className={field}
-                name="address"
-                value={form.address}
-                onChange={update}
-                rows={3}
-                placeholder="Enter complete residential address"
-              />
-
-            </div>
-
-            <Input
-              name="area"
-              title="Area / Locality"
-              placeholder="Asalpha, Saki Naka etc."
-            />
-
-            <Input
-              name="pincode"
-              title="Pincode"
-              type="text"
-              maxLength={6}
-              pattern="[0-9]{6}"
-              placeholder="6-digit pincode"
-            />
-
-          </Section>
-
+              {renderInput({
+                name: "pincode",
+                title: "Pincode",
+                type: "text",
+                maxLength: 6,
+                pattern: "[0-9]{6}",
+                placeholder: "6-digit pincode",
+              })}
+            </>,
+          )}
 
           {/* 5. FEES DETAILS */}
 
-          <Section title="5. Fees Details">
+          {renderSection(
+            "5. Fees Details",
+            <>
+              {renderInput({
+                name: "fee",
+                title: "Fee Amount (₹)",
+                type: "number",
+                min: "1",
+                required: true,
+                placeholder: "Enter fee amount",
+              })}
 
-            <Input
-              name="fee"
-              title="Fee Amount (₹)"
-              type="number"
-              min="1"
-              required
-              placeholder="Enter fee amount"
-            />
+              {renderSelect({
+                name: "feeType",
+                title: "Fee Type",
+                options: ["Monthly Fees", "Yearly Fees"],
+                required: true,
+              })}
 
-            <Select
-              name="feeType"
-              title="Fee Type"
-              options={[
-                "Monthly Fees",
-                "Yearly Fees",
-              ]}
-              required
-            />
+              {renderInput({
+                name: "discount",
+                title: "Discount (₹)",
+                type: "number",
+                min: "0",
+                placeholder: "Enter discount amount",
+              })}
 
-            <Input
-              name="discount"
-              title="Discount (₹)"
-              type="number"
-              min="0"
-              placeholder="Enter discount amount"
-            />
-
-            <Select
-              name="paymentMode"
-              title="Preferred Payment Mode"
-              options={[
-                "Cash",
-                "UPI",
-                "Google Pay",
-                "Bank Transfer",
-              ]}
-            />
-
-          </Section>
-
+              {renderSelect({
+                name: "paymentMode",
+                title: "Preferred Payment Mode",
+                options: ["Cash", "UPI", "Google Pay", "Bank Transfer"],
+              })}
+            </>,
+          )}
 
           {/* 6. ADMISSION DETAILS */}
 
-          <Section title="6. Admission Details">
+          {renderSection(
+            "6. Admission Details",
+            <>
+              {renderInput({
+                name: "admissionDate",
+                title: "Admission Date",
+                type: "date",
+              })}
 
-            <Input
-              name="admissionDate"
-              title="Admission Date"
-              type="date"
-            />
+              <div>
+                <label className={label}>Additional Remarks</label>
 
-            <div>
-
-              <label className={label}>
-                Additional Remarks
-              </label>
-
-              <textarea
-                className={field}
-                name="remarks"
-                value={form.remarks}
-                onChange={update}
-                rows={3}
-                placeholder="Any additional information..."
-              />
-
-            </div>
-
-          </Section>
-
+                <textarea
+                  className={field}
+                  name="remarks"
+                  value={form.remarks}
+                  onChange={update}
+                  rows={3}
+                  placeholder="Any additional information..."
+                />
+              </div>
+            </>,
+          )}
 
           {/* ACTION BUTTONS */}
 
           <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end">
-
             <button
               type="button"
               onClick={onClose}
@@ -649,25 +548,16 @@ export default function AddStudentForm({ onClose, onSave }) {
               disabled={saving}
               className="flex items-center justify-center gap-2 rounded-lg bg-[#082B4C] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#10436E] disabled:cursor-not-allowed disabled:opacity-60"
             >
-
               <Save size={16} />
 
-              {saving
-                ? "Saving Student..."
-                : "Save Student"}
-
+              {saving ? "Saving Student..." : "Save Student"}
             </button>
-
           </div>
-
         </form>
-
       </div>
-
     </div>
   );
 }
-
 
 // "use client";
 
