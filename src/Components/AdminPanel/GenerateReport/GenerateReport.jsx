@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -16,11 +15,14 @@ import {
   CheckCircle2,
   XCircle,
   Clock3,
+  AlertCircle,
+  Percent,
+  RefreshCw,
+  FileSpreadsheet,
+  ArrowUpRight,
 } from "lucide-react";
 
-const STUDENTS_KEY = "scholarpoint_students_v1";
-const PAYMENTS_KEY = "scholarpoint_payments_v1";
-const ATTENDANCE_KEY = "scholarpoint_attendance_v1";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const money = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -29,63 +31,94 @@ const money = (value) =>
     maximumFractionDigits: 0,
   }).format(Number(value) || 0);
 
-const readJSON = (key, fallback) => {
-  if (typeof window === "undefined") return fallback;
-
-  try {
-    const value = localStorage.getItem(key);
-    return value ? JSON.parse(value) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
 const getStudentName = (student) =>
-  student.name || student.studentName || student.fullName || "Unnamed Student";
-
+  student?.name ||
+  student?.studentName ||
+  student?.fullName ||
+  "Unnamed Student";
 const getStudentClass = (student) =>
-  student.cls || student.class || student.standard || student.className || "—";
-
+  student?.cls ||
+  student?.class ||
+  student?.standard ||
+  student?.className ||
+  "—";
+const getStudentId = (student) =>
+  String(student?._id || student?.id || student?.studentId || "");
 const getMonthlyFee = (student) =>
-  Number(
-    student.monthlyFee ?? student.fee ?? student.fees ?? student.amount ?? 0,
-  ) || 0;
-
-const getStudentId = (student, index) =>
-  String(student.id ?? student.studentId ?? index);
-
-const monthKey = (year, month) =>
-  `${year}-${String(month).padStart(2, "0")}`;
-
-const getPaymentAmount = (payment, student) => {
-  if (typeof payment === "number") return payment;
-
-  const amount = Number(
-    payment?.amount ??
-      payment?.paidAmount ??
-      payment?.total ??
-      payment?.feeAmount ??
-      getMonthlyFee(student),
+  Number(student?.monthlyFee ?? student?.fee ?? student?.fees ?? 0) || 0;
+const getPaymentStudentId = (payment) => {
+  const value = payment?.student || payment?.studentId;
+  return String(
+    typeof value === "object" && value
+      ? value._id || value.id || ""
+      : value || "",
   );
-
-  return Number.isFinite(amount) ? amount : 0;
 };
+const dateKey = (value) => (value ? String(value).slice(0, 10) : "");
+const monthKey = (value) => dateKey(value).slice(0, 7);
+const monthName = (key) => {
+  const [y, m] = key.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleString("en-IN", { month: "short" });
+};
+async function getJSON(path, token) {
+  const response = await fetch(`${API_URL}${path}`, {
+    cache: "no-store",
+    headers: {
+      Accept: "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data?.success === false) {
+    throw new Error(data?.message || `Request failed (${response.status})`);
+  }
+  return data;
+}
+const listFrom = (result, key) =>
+  Array.isArray(result?.[key])
+    ? result[key]
+    : Array.isArray(result?.data)
+      ? result.data
+      : [];
 
 export default function GenerateReport() {
   const [students, setStudents] = useState([]);
-  const [payments, setPayments] = useState({});
+  const [payments, setPayments] = useState([]);
   const [attendance, setAttendance] = useState({});
   const [year, setYear] = useState("2026");
   const [month, setMonth] = useState("all");
   const [classFilter, setClassFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const loadData = () => {
-    setStudents(readJSON(STUDENTS_KEY, []));
-    setPayments(readJSON(PAYMENTS_KEY, {}));
-    setAttendance(readJSON(ATTENDANCE_KEY, {}));
-    setLoaded(true);
+  const loadData = async () => {
+    setLoading(true);
+    setError("");
+    const token = sessionStorage.getItem("scholarpoint_token");
+    try {
+      const [studentResult, paymentResult, attendanceResult] =
+        await Promise.all([
+          getJSON("/api/students", token),
+          getJSON("/api/payments", token),
+          getJSON("/api/attendance", token).catch(() => ({ attendance: {} })),
+        ]);
+      setStudents(listFrom(studentResult, "students"));
+      setPayments(listFrom(paymentResult, "payments"));
+      setAttendance(
+        attendanceResult?.attendance ?? attendanceResult?.data ?? {},
+      );
+      setLoaded(true);
+    } catch (err) {
+      setError(err.message || "Report data could not be loaded from API.");
+      setStudents([]);
+      setPayments([]);
+      setAttendance({});
+      setLoaded(true);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -93,18 +126,11 @@ export default function GenerateReport() {
       window.location.href = "/adminlogin";
       return;
     }
-
     loadData();
-
     const refresh = () => loadData();
-
-    window.addEventListener("storage", refresh);
     window.addEventListener("scholarpoint-data-change", refresh);
-
-    return () => {
-      window.removeEventListener("storage", refresh);
+    return () =>
       window.removeEventListener("scholarpoint-data-change", refresh);
-    };
   }, []);
 
   const activeStudents = useMemo(
@@ -114,10 +140,30 @@ export default function GenerateReport() {
           student.status || student.studentStatus || "Active",
         ).toLowerCase();
 
-        return !["left", "inactive", "discontinued"].includes(status);
+        return (
+          student.active !== false &&
+          !["left", "inactive", "discontinued"].includes(status)
+        );
       }),
     [students],
   );
+
+  const yearOptions = useMemo(() => {
+    const values = new Set(["2026", year]);
+    [
+      ...students.map(
+        (student) =>
+          student.admissionDate || student.joiningDate || student.createdAt,
+      ),
+      ...payments.map((payment) => payment.paymentDate || payment.month),
+    ].forEach((value) => {
+      if (!value) return;
+      const parsed = new Date(value);
+      if (!Number.isNaN(parsed.getTime()))
+        values.add(String(parsed.getFullYear()));
+    });
+    return [...values].sort((a, b) => Number(b) - Number(a));
+  }, [students, payments, year]);
 
   const classOptions = useMemo(
     () =>
@@ -149,154 +195,153 @@ export default function GenerateReport() {
 
   const report = useMemo(() => {
     const selectedYear = Number(year);
-
     const selectedMonths =
       month === "all"
         ? Array.from({ length: 12 }, (_, i) => i + 1)
         : [Number(month)];
-
-    let due = 0;
-    let received = 0;
-    let cash = 0;
-    let upi = 0;
-    let bank = 0;
-    let present = 0;
-    let absent = 0;
-    let leave = 0;
-    let attendanceMarked = 0;
-
-    const monthRows = [];
-    const paymentRows = [];
-    const classTotals = {};
+    let due = 0,
+      received = 0,
+      cash = 0,
+      upi = 0,
+      bank = 0;
+    let present = 0,
+      absent = 0,
+      leave = 0,
+      attendanceMarked = 0;
+    const monthRows = [],
+      paymentRows = [],
+      classTotals = {};
     const paidStudentIds = new Set();
+    const studentById = new Map(
+      students.map((student) => [getStudentId(student), student]),
+    );
 
     selectedMonths.forEach((monthNumber) => {
-      const key = monthKey(selectedYear, monthNumber);
-
-      let monthDue = 0;
-      let monthReceived = 0;
-
-      activeStudents.forEach((student, index) => {
-        const id = getStudentId(student, index);
+      const key = `${selectedYear}-${String(monthNumber).padStart(2, "0")}`;
+      let monthDue = 0,
+        monthReceived = 0;
+      activeStudents.forEach((student) => {
         const fee = getMonthlyFee(student);
-
         monthDue += fee;
-
-        const payment =
-          payments[`${key}:${id}`] ?? payments[`${key}:${student.id}`];
-
-        if (payment) {
-          const amount = getPaymentAmount(payment, student);
-
+        const cls = getStudentClass(student);
+        classTotals[cls] ||= { due: 0, received: 0 };
+        classTotals[cls].due += fee;
+      });
+      payments
+        .filter(
+          (payment) => monthKey(payment.month || payment.paymentDate) === key,
+        )
+        .forEach((payment) => {
+          const studentId = getPaymentStudentId(payment);
+          const student =
+            studentById.get(studentId) ||
+            (typeof payment.student === "object" ? payment.student : null);
+          const amount = Number(payment.amount || payment.paidAmount || 0);
+          if (!Number.isFinite(amount)) return;
           monthReceived += amount;
           received += amount;
-          paidStudentIds.add(id);
-
-          const mode = String(
-            payment.mode || payment.paymentMode || "Other",
-          ).toLowerCase();
-
-          if (mode.includes("upi")) upi += amount;
-          else if (mode.includes("bank") || mode.includes("transfer"))
+          if (studentId) paidStudentIds.add(studentId);
+          const mode = String(payment.mode || payment.paymentMode || "Other");
+          const lowerMode = mode.toLowerCase();
+          if (lowerMode.includes("upi") || lowerMode.includes("google"))
+            upi += amount;
+          else if (lowerMode.includes("bank") || lowerMode.includes("transfer"))
             bank += amount;
-          else if (mode.includes("cash")) cash += amount;
-
-          const row = {
+          else if (lowerMode.includes("cash")) cash += amount;
+          const cls = getStudentClass(student || {});
+          classTotals[cls] ||= { due: 0, received: 0 };
+          classTotals[cls].received += amount;
+          paymentRows.push({
             month: key,
-            id,
-            name: getStudentName(student),
-            cls: getStudentClass(student),
+            id: studentId || "—",
+            name: getStudentName(student || {}),
+            cls,
             amount,
-            mode: payment.mode || payment.paymentMode || "Other",
-            date: payment.date || payment.paymentDate || "—",
-          };
-
-          paymentRows.push(row);
-
-          const className = getStudentClass(student);
-
-          classTotals[className] = classTotals[className] || {
-            due: 0,
-            received: 0,
-          };
-
-          classTotals[className].received += amount;
-        }
-
-        const className = getStudentClass(student);
-
-        classTotals[className] = classTotals[className] || {
-          due: 0,
-          received: 0,
-        };
-
-        classTotals[className].due += fee;
-      });
-
+            mode,
+            date: dateKey(payment.paymentDate) || "—",
+          });
+        });
       due += monthDue;
-
       monthRows.push({
-        month: new Date(selectedYear, monthNumber - 1, 1).toLocaleString(
-          "en-IN",
-          { month: "short" },
-        ),
+        month: monthName(key),
         due: monthDue,
         received: monthReceived,
         pending: Math.max(0, monthDue - monthReceived),
       });
     });
 
-    const attendanceEntries = Object.entries(attendance || {}).filter(
-      ([date]) => {
+    Object.entries(attendance || {})
+      .filter(([date]) => {
         const [entryYear, entryMonth] = date.split("-");
-
         return (
           Number(entryYear) === selectedYear &&
           (month === "all" || Number(entryMonth) === Number(month))
         );
-      },
-    );
-
-    attendanceEntries.forEach(([, records]) => {
-      Object.values(records || {}).forEach((value) => {
-        const status = String(
-          typeof value === "string" ? value : value?.status || "",
-        ).toLowerCase();
-
-        if (!status) return;
-
-        attendanceMarked += 1;
-
-        if (status === "present") present += 1;
-        else if (status === "absent") absent += 1;
-        else if (status === "leave") leave += 1;
-      });
-    });
+      })
+      .forEach(([, records]) =>
+        Object.values(records || {}).forEach((value) => {
+          const status = String(
+            typeof value === "string" ? value : value?.status || "",
+          ).toLowerCase();
+          if (!status) return;
+          attendanceMarked += 1;
+          if (status === "present") present += 1;
+          else if (status === "absent") absent += 1;
+          else if (status === "leave") leave += 1;
+        }),
+      );
 
     const admissions = students.filter((student) => {
       const rawDate =
-        student.joined ||
-        student.admissionDate ||
-        student.joiningDate ||
-        student.createdAt;
-
+        student.admissionDate || student.joiningDate || student.createdAt;
       if (!rawDate) return false;
-
       const date = new Date(rawDate);
-
-      if (Number.isNaN(date.getTime())) return String(rawDate).startsWith(year);
-
       return (
+        !Number.isNaN(date.getTime()) &&
         date.getFullYear() === selectedYear &&
         (month === "all" || date.getMonth() + 1 === Number(month))
       );
     }).length;
-
     const left = students.filter((student) =>
       ["left", "inactive", "discontinued"].includes(
         String(student.status || student.studentStatus || "").toLowerCase(),
       ),
     ).length;
+
+    const selectedPaymentRows = payments.filter((payment) => {
+      const paymentMonth = monthKey(payment.month || payment.paymentDate);
+      return (
+        paymentMonth.startsWith(`${selectedYear}-`) &&
+        (month === "all" || Number(paymentMonth.slice(5, 7)) === Number(month))
+      );
+    });
+    const studentPaidMap = new Map();
+    selectedPaymentRows.forEach((payment) => {
+      const id = getPaymentStudentId(payment);
+      if (!id) return;
+      studentPaidMap.set(
+        id,
+        (studentPaidMap.get(id) || 0) +
+          (Number(payment.amount || payment.paidAmount) || 0),
+      );
+    });
+    const defaulterRows = activeStudents
+      .map((student) => {
+        const id = getStudentId(student);
+        const monthlyFee = getMonthlyFee(student);
+        const expected = monthlyFee * selectedMonths.length;
+        const paid = studentPaidMap.get(id) || 0;
+        return {
+          id,
+          name: getStudentName(student),
+          cls: getStudentClass(student),
+          due: expected,
+          paid,
+          pending: Math.max(0, expected - paid),
+        };
+      })
+      .filter((row) => row.pending > 0)
+      .sort((a, b) => b.pending - a.pending);
 
     return {
       due,
@@ -316,15 +361,15 @@ export default function GenerateReport() {
       left,
       activeCount: activeStudents.length,
       paidCount: paidStudentIds.size,
+      defaulterRows,
+      selectedPaymentCount: selectedPaymentRows.length,
     };
   }, [students, payments, attendance, year, month, activeStudents]);
-
   const filteredPayments = useMemo(() => {
     const term = search.trim().toLowerCase();
 
     return report.paymentRows.filter((row) => {
-      const matchesClass =
-        classFilter === "all" || row.cls === classFilter;
+      const matchesClass = classFilter === "all" || row.cls === classFilter;
 
       const matchesSearch =
         !term ||
@@ -339,14 +384,15 @@ export default function GenerateReport() {
     ? Math.min(100, (report.received / report.due) * 100)
     : 0;
 
-  const maxMonthValue = Math.max(
-    1,
-    ...report.monthRows.map((row) => row.due),
-  );
+  const maxMonthValue = Math.max(1, ...report.monthRows.map((row) => row.due));
 
   const downloadCSV = () => {
     const rows = [
-      ["ScholarPoint Complete Report", year, month === "all" ? "All Months" : month],
+      [
+        "ScholarPoint Complete Report",
+        year,
+        month === "all" ? "All Months" : month,
+      ],
       [],
       ["Financial Summary", "Amount"],
       ["Total Fee Due", report.due],
@@ -389,6 +435,24 @@ export default function GenerateReport() {
       ["Leave", report.leave],
       ["Admissions in Selected Period", report.admissions],
       ["Left Students", report.left],
+      [],
+      [
+        "Fee Follow-up",
+        "Student ID",
+        "Student Name",
+        "Class",
+        "Expected",
+        "Paid",
+        "Pending",
+      ],
+      ...report.defaulterRows.map((row) => [
+        row.id,
+        row.name,
+        row.cls,
+        row.due,
+        row.paid,
+        row.pending,
+      ]),
     ];
 
     const csv = rows
@@ -404,7 +468,7 @@ export default function GenerateReport() {
     const link = document.createElement("a");
 
     link.href = url;
-    link.download = `ScholarPoint-Complete-Report-${year}.csv`;
+    link.download = `ScholarPoint-Advanced-Report-${year}-${month}.csv`;
     link.click();
 
     URL.revokeObjectURL(url);
@@ -423,15 +487,33 @@ export default function GenerateReport() {
   return (
     <div className="min-h-screen bg-slate-100">
       <main className="mx-auto max-w-[1600px] space-y-6 p-4 sm:p-6 lg:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <div className="text-xs text-slate-500">
+            {loading
+              ? "Refreshing report data..."
+              : "Report data loaded from API"}
+          </div>
+          <button
+            onClick={loadData}
+            disabled={loading}
+            className="rounded-lg border border-[#082B4C] px-3 py-2 text-xs font-semibold text-[#082B4C] disabled:opacity-50"
+          >
+            {loading ? "Loading..." : "Refresh Report"}
+          </button>
+        </div>
+        {error && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+            {error}
+          </div>
+        )}
+
         <section className="flex flex-col gap-4 rounded-2xl bg-[#082B4C] p-6 text-white shadow-lg sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#E5A000]">
               <FileBarChart size={18} /> SCHOLARPOINT ADMIN REPORTS
             </div>
 
-            <h1 className="text-2xl font-bold sm:text-3xl">
-              Complete Report
-            </h1>
+            <h1 className="text-2xl font-bold sm:text-3xl">Complete Report</h1>
 
             <p className="mt-1 text-sm text-blue-100">
               Fees, attendance and admissions overview
@@ -443,7 +525,7 @@ export default function GenerateReport() {
               onClick={downloadCSV}
               className="inline-flex items-center gap-2 rounded-lg bg-[#E5A000] px-4 py-2.5 text-sm font-bold text-[#082B4C] hover:bg-amber-400"
             >
-              <Download size={17} /> Export Excel (CSV)
+              <FileSpreadsheet size={17} /> Export Full Report (CSV)
             </button>
 
             <button
@@ -467,7 +549,7 @@ export default function GenerateReport() {
               onChange={(e) => setYear(e.target.value)}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-[#E5A000] md:w-40"
             >
-              {["2026", "2025", "2024", "2023", "2022"].map((value) => (
+              {yearOptions.map((value) => (
                 <option key={value} value={value}>
                   {value}
                 </option>
@@ -575,6 +657,40 @@ export default function GenerateReport() {
             value={report.activeCount}
             icon={<Users />}
             detail={`${report.left} left / inactive`}
+          />
+        </section>
+
+        {/* Advanced performance indicators */}
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <InsightCard
+            title="Collection Efficiency"
+            value={`${collectionPercent.toFixed(1)}%`}
+            detail="Received against calculated fee due"
+            icon={<Percent />}
+            tone="blue"
+          />
+          <InsightCard
+            title="Average Collection"
+            value={money(
+              report.activeCount ? report.received / report.activeCount : 0,
+            )}
+            detail="Collection per active student"
+            icon={<TrendingUp />}
+            tone="green"
+          />
+          <InsightCard
+            title="Students With Payments"
+            value={report.paidCount}
+            detail={`Across ${report.selectedPaymentCount} payment entries`}
+            icon={<CheckCircle2 />}
+            tone="gold"
+          />
+          <InsightCard
+            title="Fee Defaulters"
+            value={report.defaulterRows.length}
+            detail="Students with calculated pending fees"
+            icon={<AlertCircle />}
+            tone="rose"
           />
         </section>
 
@@ -781,6 +897,89 @@ export default function GenerateReport() {
           </div>
         </section>
 
+        {/* Fee defaulters */}
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
+            <SectionTitle
+              title="Pending Fee Follow-up"
+              subtitle={`${report.defaulterRows.length} students have calculated pending fees`}
+            />
+            <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
+              {money(
+                report.defaulterRows.reduce((sum, row) => sum + row.pending, 0),
+              )}{" "}
+              outstanding
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[680px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-5 py-3">Student</th>
+                  <th className="px-5 py-3">Class</th>
+                  <th className="px-5 py-3 text-right">Expected</th>
+                  <th className="px-5 py-3 text-right">Paid</th>
+                  <th className="px-5 py-3 text-right">Pending</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {report.defaulterRows
+                  .filter(
+                    (row) => classFilter === "all" || row.cls === classFilter,
+                  )
+                  .filter(
+                    (row) =>
+                      !search.trim() ||
+                      row.name
+                        .toLowerCase()
+                        .includes(search.trim().toLowerCase()) ||
+                      row.id
+                        .toLowerCase()
+                        .includes(search.trim().toLowerCase()),
+                  )
+                  .slice(0, 12)
+                  .map((row) => (
+                    <tr key={row.id} className="hover:bg-rose-50/40">
+                      <td className="px-5 py-3">
+                        <p className="font-semibold text-slate-800">
+                          {row.name}
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          ID: {row.id || "—"}
+                        </p>
+                      </td>
+                      <td className="px-5 py-3 text-slate-600">{row.cls}</td>
+                      <td className="px-5 py-3 text-right text-slate-600">
+                        {money(row.due)}
+                      </td>
+                      <td className="px-5 py-3 text-right text-emerald-700">
+                        {money(row.paid)}
+                      </td>
+                      <td className="px-5 py-3 text-right font-bold text-rose-700">
+                        {money(row.pending)}
+                      </td>
+                    </tr>
+                  ))}
+                {report.defaulterRows.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan="5"
+                      className="px-5 py-8 text-center text-slate-500"
+                    >
+                      No calculated pending fees for this period.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <p className="px-5 py-3 text-[11px] text-slate-400">
+            Showing up to 12 students. Pending is estimated from each active
+            student's monthly fee multiplied by the selected months, less
+            payments recorded for that student.
+          </p>
+        </section>
+
         {/* Payment History */}
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -816,27 +1015,17 @@ export default function GenerateReport() {
                     key={`${row.month}-${row.id}-${index}`}
                     className="hover:bg-slate-50"
                   >
-                    <td className="px-5 py-3 text-slate-500">
-                      {row.date}
-                    </td>
+                    <td className="px-5 py-3 text-slate-500">{row.date}</td>
 
                     <td className="px-5 py-3">
-                      <p className="font-semibold text-slate-800">
-                        {row.name}
-                      </p>
+                      <p className="font-semibold text-slate-800">{row.name}</p>
 
-                      <p className="text-xs text-slate-400">
-                        ID: {row.id}
-                      </p>
+                      <p className="text-xs text-slate-400">ID: {row.id}</p>
                     </td>
 
-                    <td className="px-5 py-3 text-slate-600">
-                      {row.cls}
-                    </td>
+                    <td className="px-5 py-3 text-slate-600">{row.cls}</td>
 
-                    <td className="px-5 py-3 text-slate-600">
-                      {row.month}
-                    </td>
+                    <td className="px-5 py-3 text-slate-600">{row.month}</td>
 
                     <td className="px-5 py-3">
                       <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
@@ -866,9 +1055,9 @@ export default function GenerateReport() {
         </section>
 
         <p className="pb-4 text-xs text-slate-500">
-          Report source: ScholarPoint student, fee payment and attendance
-          records saved in this browser. Confirm totals against your official
-          accounts before using them for final accounting.
+          Report source: Live records fetched from ScholarPoint backend APIs.
+          Attendance is shown only when the attendance API returns records.
+          Confirm totals against your official accounts before final accounting.
         </p>
       </main>
 
@@ -899,6 +1088,25 @@ export default function GenerateReport() {
           }
         }
       `}</style>
+    </div>
+  );
+}
+
+function InsightCard({ title, value, detail, icon, tone = "blue" }) {
+  const tones = {
+    blue: "bg-blue-50 text-blue-700",
+    green: "bg-emerald-50 text-emerald-700",
+    gold: "bg-amber-50 text-amber-700",
+    rose: "bg-rose-50 text-rose-700",
+  };
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-semibold text-slate-500">{title}</p>
+        <span className={`rounded-lg p-2 ${tones[tone]}`}>{icon}</span>
+      </div>
+      <p className="mt-4 text-2xl font-bold text-[#082B4C]">{value}</p>
+      <p className="mt-1 text-xs text-slate-400">{detail}</p>
     </div>
   );
 }
@@ -945,9 +1153,7 @@ function ModeBar({ label, amount, total, color }) {
     <div>
       <div className="mb-1 flex justify-between text-xs">
         <span className="font-semibold text-slate-600">{label}</span>
-        <span className="font-semibold text-slate-800">
-          {money(amount)}
-        </span>
+        <span className="font-semibold text-slate-800">{money(amount)}</span>
       </div>
 
       <div className="h-2 overflow-hidden rounded-full bg-slate-100">
