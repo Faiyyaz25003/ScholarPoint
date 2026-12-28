@@ -14,17 +14,21 @@ import {
   GraduationCap,
   FileBarChart,
   ClipboardCheck,
+  CalendarClock,
+  IdCard,
 } from "lucide-react";
 
 const menuItems = [
   { title: "Dashboard", icon: LayoutDashboard, path: "/admin/dashboard" },
   { title: "Student Details", icon: Users, path: "/admin/students" },
   { title: "Admission List", icon: ClipboardList, path: "/admin/admissions" },
+  { title: "Student ID Cards", icon: IdCard, path: "/admin/studentidcards" },
   { title: "Regular Fees", icon: Wallet, path: "/admin/regularfees" },
   { title: "Monthly Fees", icon: CalendarDays, path: "/admin/monthlyfees" },
   { title: "Yearly Fees", icon: CalendarRange, path: "/admin/yearlyfees" },
   { title: "Maths Test Marks", icon: Calculator, path: "/admin/mathstestmarks" },
   { title: "Attendance", icon: ClipboardCheck, path: "/admin/attendance" },
+  { title: "Class Timetable", icon: CalendarClock, path: "/admin/timetable" },
   { title: "Generate Report", icon: FileBarChart, path: "/admin/generatereport" },
 ];
 
@@ -70,7 +74,7 @@ export default function Sidebar({ onLogout, mobileOpen, onClose }) {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-hidden px-2.5 py-4">
+        <nav className="flex-1 overflow-y-auto px-2.5 py-4">
           <p className="mb-3 px-2.5 text-xs font-semibold uppercase tracking-wider text-gray-400">
             Main Menu
           </p>
