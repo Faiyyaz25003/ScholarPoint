@@ -17,24 +17,11 @@ import {
   Check,
 } from "lucide-react";
 
-const STUDENTS_KEY = "scholarpoint_students_v1";
-const TESTS_KEY = "scholarpoint_math_tests_v1";
-const MARKS_KEY = "scholarpoint_math_marks_v1";
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const field =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 focus:border-[#E5A000] focus:outline-none focus:ring-2 focus:ring-[#E5A000]/30";
-
-const makeId = () =>
-  `test_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-
-const readStorage = (key, fallback) => {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-};
 
 const studentName = (s) =>
   s.name || s.studentName || s.fullName || "Unnamed Student";
@@ -43,7 +30,37 @@ const studentClass = (s) =>
   String(s.cls || s.class || s.standard || s.className || "");
 
 const studentId = (s, i) =>
-  String(s.id ?? s.studentId ?? i);
+  String(s._id ?? s.id ?? s.studentId ?? i);
+
+const getPayload = (data, key) => {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.[key])) return data[key];
+  if (Array.isArray(data?.data?.[key])) return data.data[key];
+  if (Array.isArray(data?.data)) return data.data;
+  return [];
+};
+
+async function apiRequest(path, options = {}) {
+  const token =
+    typeof window !== "undefined"
+      ? sessionStorage.getItem("scholarpoint_token")
+      : "";
+
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.message || data.error || "Request failed. Please try again.");
+  }
+  return data;
+}
 
 export default function MathsTestMarks() {
   const router = useRouter();
@@ -72,33 +89,102 @@ export default function MathsTestMarks() {
   const [editingStudentId, setEditingStudentId] = useState(null);
   const [editMarkValue, setEditMarkValue] = useState("");
 
-  // Authentication and initial data
+  const [loading, setLoading] = useState(false);
+
+  // Authentication and initial data from backend
   useEffect(() => {
-    setNewTest((current) => ({
-      ...current,
-      date: new Date().toISOString().slice(0, 10),
-    }));
+    let cancelled = false;
 
-    if (
-      sessionStorage.getItem("scholarpoint_admin") !== "true"
-    ) {
-      router.replace("/adminlogin");
-      return;
-    }
+    const loadInitialData = async () => {
+      setNewTest((current) => ({
+        ...current,
+        date: new Date().toISOString().slice(0, 10),
+      }));
 
-    setStudents(readStorage(STUDENTS_KEY, []));
+      if (sessionStorage.getItem("scholarpoint_admin") !== "true") {
+        router.replace("/adminlogin");
+        return;
+      }
 
-    const savedTests = readStorage(TESTS_KEY, []);
+      try {
+        setLoading(true);
+        const [studentResponse, testResponse] = await Promise.all([
+          apiRequest("/api/students"),
+          apiRequest("/api/maths-tests"),
+        ]);
 
-    setTests(savedTests);
-    setMarks(readStorage(MARKS_KEY, {}));
+        if (cancelled) return;
 
-    if (savedTests.length) {
-      setSelectedTestId(savedTests[0].id);
-    }
+        const studentList = getPayload(studentResponse, "students");
+        const testList = getPayload(testResponse, "tests").map((test) => ({
+          ...test,
+          id: String(test._id || test.id),
+          max: Number(test.max),
+          cls: String(test.cls || ""),
+          date: test.date ? String(test.date).slice(0, 10) : "",
+        }));
 
-    setAuthChecked(true);
+        setStudents(studentList);
+        setTests(testList);
+        setSelectedTestId(testList.length ? testList[0].id : "");
+      } catch (error) {
+        if (!cancelled) setMessage(error.message);
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+          setAuthChecked(true);
+        }
+      }
+    };
+
+    loadInitialData();
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
+
+  // Load marks for the selected test from MongoDB
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadMarks = async () => {
+      if (!selectedTestId) {
+        setMarks({});
+        return;
+      }
+
+      try {
+        const response = await apiRequest(
+          `/api/maths-tests/${encodeURIComponent(selectedTestId)}/marks`
+        );
+        const markRows = getPayload(response, "marks");
+        const byStudent = {};
+
+        markRows.forEach((row) => {
+          const student = row.student;
+          const id =
+            typeof student === "object"
+              ? student?._id || student?.id
+              : student;
+          if (id) byStudent[String(id)] = String(row.marks ?? row.mark ?? "");
+        });
+
+        if (!cancelled) {
+          setMarks((current) => ({
+            ...current,
+            [selectedTestId]: byStudent,
+          }));
+        }
+      } catch (error) {
+        if (!cancelled) setMessage(error.message);
+      }
+    };
+
+    loadMarks();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedTestId]);
 
   // Active students
   const activeStudents = useMemo(
@@ -201,26 +287,11 @@ export default function MathsTestMarks() {
       ).length
     : 0;
 
-  // Save marks to localStorage
-  const saveMarks = (updated) => {
-    setMarks(updated);
-
-    localStorage.setItem(
-      MARKS_KEY,
-      JSON.stringify(updated)
-    );
-
-    window.dispatchEvent(
-      new Event("scholarpoint-data-change")
-    );
-  };
-
-  // Create new test
-  const createTest = (e) => {
+  // Create a test in MongoDB
+  const createTest = async (e) => {
     e.preventDefault();
 
     const max = Number(newTest.max);
-
     if (
       !newTest.name.trim() ||
       !newTest.subject.trim() ||
@@ -228,61 +299,65 @@ export default function MathsTestMarks() {
       !max ||
       max <= 0
     ) {
-      setMessage(
-        "Please fill all test details correctly."
-      );
+      setMessage("Please fill all test details correctly.");
       return;
     }
 
-    const created = {
-      id: makeId(),
-      name: newTest.name.trim(),
-      subject: newTest.subject.trim(),
-      cls: newTest.cls,
-      max,
-      date: newTest.date,
-      createdAt: new Date().toISOString(),
-    };
+    try {
+      setLoading(true);
+      const response = await apiRequest("/api/maths-tests", {
+        method: "POST",
+        body: JSON.stringify({
+          name: newTest.name.trim(),
+          subject: newTest.subject.trim(),
+          cls: newTest.cls,
+          max,
+          date: newTest.date || null,
+        }),
+      });
 
-    const updated = [created, ...tests];
+      const rawTest = response.test || response.data?.test || response.data;
+      if (!rawTest?._id && !rawTest?.id) {
+        throw new Error("Test was created but the server did not return its ID.");
+      }
 
-    setTests(updated);
+      const created = {
+        ...rawTest,
+        id: String(rawTest._id || rawTest.id),
+        max: Number(rawTest.max),
+        cls: String(rawTest.cls || ""),
+        date: rawTest.date ? String(rawTest.date).slice(0, 10) : "",
+      };
 
-    localStorage.setItem(
-      TESTS_KEY,
-      JSON.stringify(updated)
-    );
-
-    setSelectedTestId(created.id);
-    setSelectedStudentId("");
-    setMarkValue("");
-    setShowCreateForm(false);
-
-    setNewTest((v) => ({
-      ...v,
-      name: "",
-      date: new Date().toISOString().slice(0, 10),
-    }));
-
-    setMessage(
-      "New test created. You can now enter student marks."
-    );
+      setTests((current) => [created, ...current]);
+      setSelectedTestId(created.id);
+      setMarks((current) => ({ ...current, [created.id]: {} }));
+      setSelectedStudentId("");
+      setMarkValue("");
+      setShowCreateForm(false);
+      setNewTest((v) => ({
+        ...v,
+        name: "",
+        date: new Date().toISOString().slice(0, 10),
+      }));
+      setMessage("New test created successfully.");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // Add student marks
-  const addOrUpdateMark = (e) => {
+  // Add a student's marks through the backend
+  const addOrUpdateMark = async (e) => {
     e.preventDefault();
 
     if (!selectedTest) {
-      return setMessage(
-        "Please create or select a test first."
-      );
+      return setMessage("Please create or select a test first.");
     }
-
     if (!selectedStudentId) {
       return setMessage("Please select a student.");
     }
-
     if (
       testMarks[selectedStudentId] !== undefined &&
       testMarks[selectedStudentId] !== ""
@@ -291,143 +366,117 @@ export default function MathsTestMarks() {
         "Marks are already saved. Use the three-dot menu beside the student's result and choose Edit."
       );
     }
-
-    if (
-      markValue === "" ||
-      !Number.isFinite(Number(markValue))
-    ) {
+    if (markValue === "" || !Number.isFinite(Number(markValue))) {
       return setMessage("Please enter valid marks.");
     }
 
     const value = Number(markValue);
+    if (value < 0 || value > Number(selectedTest.max)) {
+      return setMessage(`Marks must be between 0 and ${selectedTest.max}.`);
+    }
 
-    if (
-      value < 0 ||
-      value > Number(selectedTest.max)
-    ) {
-      return setMessage(
-        `Marks must be between 0 and ${selectedTest.max}.`
+    try {
+      setLoading(true);
+      await apiRequest(
+        `/api/maths-tests/${encodeURIComponent(selectedTest.id)}/marks`,
+        {
+          method: "POST",
+          body: JSON.stringify({ studentId: selectedStudentId, marks: value }),
+        }
       );
+
+      setMarks((current) => ({
+        ...current,
+        [selectedTest.id]: {
+          ...(current[selectedTest.id] || {}),
+          [selectedStudentId]: String(value),
+        },
+      }));
+      setMessage("Marks saved successfully.");
+      setMarkValue("");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setLoading(false);
     }
-
-    saveMarks({
-      ...marks,
-
-      [selectedTest.id]: {
-        ...(marks[selectedTest.id] || {}),
-        [selectedStudentId]: String(value),
-      },
-    });
-
-    setMessage("Marks saved successfully.");
-    setMarkValue("");
-  };
-
-  // Inline mark update
-  const updateInlineMark = (id, value) => {
-    if (!selectedTest) return;
-
-    if (
-      value !== "" &&
-      (
-        !Number.isFinite(Number(value)) ||
-        Number(value) < 0 ||
-        Number(value) > Number(selectedTest.max)
-      )
-    ) {
-      return;
-    }
-
-    saveMarks({
-      ...marks,
-
-      [selectedTest.id]: {
-        ...(marks[selectedTest.id] || {}),
-        [id]: value,
-      },
-    });
   };
 
   // Start editing a mark
-  const startEditMark = (studentId, currentMark) => {
-    setEditingStudentId(studentId);
+  const startEditMark = (id, currentMark) => {
+    setEditingStudentId(id);
     setEditMarkValue(String(currentMark));
     setOpenMenuId(null);
   };
 
-  // Save edited mark
-  const saveEditedMark = (studentId) => {
+  // Save edited mark in MongoDB
+  const saveEditedMark = async (id) => {
     if (!selectedTest) return;
-
-    if (
-      editMarkValue === "" ||
-      !Number.isFinite(Number(editMarkValue))
-    ) {
+    if (editMarkValue === "" || !Number.isFinite(Number(editMarkValue))) {
       setMessage("Please enter valid marks.");
       return;
     }
 
     const value = Number(editMarkValue);
-
-    if (
-      value < 0 ||
-      value > Number(selectedTest.max)
-    ) {
-      setMessage(
-        `Marks must be between 0 and ${selectedTest.max}.`
-      );
+    if (value < 0 || value > Number(selectedTest.max)) {
+      setMessage(`Marks must be between 0 and ${selectedTest.max}.`);
       return;
     }
 
-    saveMarks({
-      ...marks,
+    try {
+      setLoading(true);
+      await apiRequest(
+        `/api/maths-tests/${encodeURIComponent(selectedTest.id)}/marks/${encodeURIComponent(id)}`,
+        {
+          method: "PUT",
+          body: JSON.stringify({ marks: value }),
+        }
+      );
 
-      [selectedTest.id]: {
-        ...(marks[selectedTest.id] || {}),
-        [studentId]: String(value),
-      },
-    });
-
-    setEditingStudentId(null);
-    setEditMarkValue("");
-
-    setMessage(
-      "Student marks updated successfully."
-    );
-  };
-
-  // Delete student mark
-  const deleteStudentMark = (
-    studentId,
-    studentLabel
-  ) => {
-    if (!selectedTest) return;
-
-    const confirmed = window.confirm(
-      `Delete marks for ${studentLabel}?`
-    );
-
-    if (!confirmed) return;
-
-    const updatedTestMarks = {
-      ...(marks[selectedTest.id] || {}),
-    };
-
-    delete updatedTestMarks[studentId];
-
-    saveMarks({
-      ...marks,
-      [selectedTest.id]: updatedTestMarks,
-    });
-
-    setOpenMenuId(null);
-
-    if (editingStudentId === studentId) {
+      setMarks((current) => ({
+        ...current,
+        [selectedTest.id]: {
+          ...(current[selectedTest.id] || {}),
+          [id]: String(value),
+        },
+      }));
       setEditingStudentId(null);
       setEditMarkValue("");
+      setMessage("Student marks updated successfully.");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setLoading(false);
     }
+  };
 
-    setMessage("Student marks deleted.");
+  // Delete a student's mark from MongoDB
+  const deleteStudentMark = async (id, studentLabel) => {
+    if (!selectedTest) return;
+    if (!window.confirm(`Delete marks for ${studentLabel}?`)) return;
+
+    try {
+      setLoading(true);
+      await apiRequest(
+        `/api/maths-tests/${encodeURIComponent(selectedTest.id)}/marks/${encodeURIComponent(id)}`,
+        { method: "DELETE" }
+      );
+
+      setMarks((current) => {
+        const updatedTestMarks = { ...(current[selectedTest.id] || {}) };
+        delete updatedTestMarks[id];
+        return { ...current, [selectedTest.id]: updatedTestMarks };
+      });
+      setOpenMenuId(null);
+      if (editingStudentId === id) {
+        setEditingStudentId(null);
+        setEditMarkValue("");
+      }
+      setMessage("Student marks deleted.");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Download CSV
@@ -549,6 +598,12 @@ export default function MathsTestMarks() {
         {message && (
           <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
             {message}
+          </div>
+        )}
+
+        {loading && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
+            Processing request...
           </div>
         )}
 
