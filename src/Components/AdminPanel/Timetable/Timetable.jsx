@@ -8,46 +8,11 @@ import {
 } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
-const CLASSES = ["KG", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"];
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const EMPTY_FORM = {
-  className: "1st", day: "Monday", subject: "", teacher: "",
+  className: "", day: "Monday", subject: "", teacher: "",
   startTime: "09:00", endTime: "09:45", room: "", notes: ""
 };
-
-const DEMO_TIMETABLE = [
-  ["1st","Monday","English","Ms. Ayesha","09:00","09:40","Room 1","Reading and writing"],
-  ["1st","Monday","Mathematics","Mr. Imran","09:45","10:25","Room 1","Numbers and practice"],
-  ["1st","Monday","EVS","Ms. Sana","10:30","11:10","Room 1","Environmental studies"],
-  ["1st","Monday","Urdu","Ms. Farah","11:30","12:10","Room 1","Language practice"],
-  ["1st","Tuesday","Mathematics","Mr. Imran","09:00","09:40","Room 1",""],
-  ["1st","Tuesday","English","Ms. Ayesha","09:45","10:25","Room 1","Grammar"],
-  ["1st","Wednesday","EVS","Ms. Sana","09:00","09:40","Room 1",""],
-  ["1st","Wednesday","Urdu","Ms. Farah","09:45","10:25","Room 1",""],
-  ["1st","Thursday","English","Ms. Ayesha","09:00","09:40","Room 1",""],
-  ["1st","Thursday","Mathematics","Mr. Imran","09:45","10:25","Room 1",""],
-  ["1st","Friday","Urdu","Ms. Farah","09:00","09:40","Room 1",""],
-  ["1st","Friday","Art & Craft","Ms. Sana","09:45","10:25","Room 1","Creative activity"],
-  ["1st","Saturday","Revision","Mr. Imran","09:00","09:40","Room 1","Weekly revision"],
-  ["2nd","Monday","Mathematics","Mr. Imran","09:00","09:40","Room 2",""],
-  ["2nd","Monday","English","Ms. Ayesha","09:45","10:25","Room 2",""],
-  ["2nd","Tuesday","Urdu","Ms. Farah","09:00","09:40","Room 2",""],
-  ["2nd","Tuesday","EVS","Ms. Sana","09:45","10:25","Room 2",""],
-  ["3rd","Monday","English","Ms. Ayesha","10:30","11:10","Room 3",""],
-  ["3rd","Monday","Mathematics","Mr. Imran","11:15","11:55","Room 3",""],
-  ["4th","Wednesday","Science","Mr. Imran","10:30","11:10","Room 4",""],
-  ["4th","Wednesday","English","Ms. Ayesha","11:15","11:55","Room 4",""],
-  ["5th","Thursday","Mathematics","Mr. Imran","12:00","12:40","Room 5",""],
-  ["5th","Thursday","Science","Ms. Sana","12:45","13:25","Room 5",""],
-  ["6th","Friday","English","Ms. Ayesha","13:00","13:40","Room 6",""],
-  ["6th","Friday","Mathematics","Mr. Imran","13:45","14:25","Room 6",""],
-  ["7th","Monday","Science","Mr. Imran","14:00","14:40","Room 7",""],
-  ["8th","Tuesday","Mathematics","Mr. Imran","14:00","14:40","Room 8",""],
-  ["9th","Wednesday","English","Ms. Ayesha","14:00","14:40","Room 9",""],
-  ["10th","Saturday","Board Exam Preparation","Mr. Imran","14:00","14:45","Room 10","Practice test"],
-].map(([className,day,subject,teacher,startTime,endTime,room,notes], index) => ({
-  _id: `demo-${index+1}`, className, day, subject, teacher, startTime, endTime, room, notes
-}));
 
 const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#E5A000] focus:ring-2 focus:ring-[#E5A000]/20";
 
@@ -70,13 +35,32 @@ function getList(data) {
   if (Array.isArray(data)) return data;
   if (Array.isArray(data?.timetables)) return data.timetables;
   if (Array.isArray(data?.schedule)) return data.schedule;
+  if (Array.isArray(data?.students)) return data.students;
   if (Array.isArray(data?.data)) return data.data;
   return [];
 }
 
+function getClassOptions(students) {
+  const classes = [...new Set(
+    students
+      .map((student) => String(student?.cls || student?.className || student?.class || "").trim())
+      .filter(Boolean)
+  )];
+  const order = ["KG", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"];
+  return classes.sort((a, b) => {
+    const ai = order.indexOf(a);
+    const bi = order.indexOf(b);
+    if (ai === -1 && bi === -1) return a.localeCompare(b);
+    if (ai === -1) return 1;
+    if (bi === -1) return -1;
+    return ai - bi;
+  });
+}
+
 export default function Timetable() {
-  const [items, setItems] = useState(DEMO_TIMETABLE); const [demoMode, setDemoMode] = useState(true);
-  const [selectedClass, setSelectedClass] = useState("1st");
+  const [items, setItems] = useState([]);
+  const [classOptions, setClassOptions] = useState([]);
+  const [selectedClass, setSelectedClass] = useState("");
   const [selectedDay, setSelectedDay] = useState("Monday");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -110,20 +94,34 @@ export default function Timetable() {
     setError("");
     setNotice("");
     try {
-      const data = await request("/api/timetable");
-      const apiItems = getList(data);
-      if (apiItems.length) {
-        setItems(apiItems);
-        setDemoMode(false);
+      const [timetableResult, studentsResult] = await Promise.allSettled([
+        request("/api/timetable"),
+        request("/api/students"),
+      ]);
+
+      if (timetableResult.status === "fulfilled") {
+        setItems(getList(timetableResult.value));
       } else {
-        setItems(DEMO_TIMETABLE);
-        setDemoMode(true);
-        setNotice("Demo timetable is showing because the backend has no timetable records yet.");
+        setItems([]);
+        setError(`${timetableResult.reason?.message || "Unable to load timetable"}. Confirm that GET /api/timetable is mounted in the backend.`);
+      }
+
+      if (studentsResult.status === "fulfilled") {
+        const fetchedClasses = getClassOptions(getList(studentsResult.value));
+        setClassOptions(fetchedClasses);
+        setSelectedClass((current) =>
+          current && fetchedClasses.includes(current) ? current : (fetchedClasses[0] || "")
+        );
+      } else {
+        setClassOptions([]);
+        setSelectedClass("");
+        setError((current) => current || `Unable to load classes from GET /api/students: ${studentsResult.reason?.message || "Request failed"}`);
       }
     } catch (err) {
-      setItems(DEMO_TIMETABLE);
-      setDemoMode(true);
-      setNotice("Demo mode: sample timetable is displayed. Connect the timetable API to use live records.");
+      setItems([]);
+      setClassOptions([]);
+      setSelectedClass("");
+      setError(err.message || "Unable to load timetable data.");
     } finally {
       setLoading(false);
     }
@@ -152,7 +150,7 @@ export default function Timetable() {
 
   const openAdd = () => {
     setEditingId("");
-    setForm({ ...EMPTY_FORM, className: selectedClass, day: selectedDay });
+    setForm({ ...EMPTY_FORM, className: selectedClass || classOptions[0] || "", day: selectedDay });
     setModalOpen(true);
   };
 
@@ -195,21 +193,6 @@ export default function Timetable() {
       notes: form.notes.trim(),
     };
 
-    if (demoMode) {
-      if (editingId) {
-        setItems((prev) => prev.map((item) =>
-          getId(item) === editingId ? { ...item, ...payload } : item
-        ));
-        setNotice("Demo period updated. This change is temporary.");
-      } else {
-        setItems((prev) => [...prev, { ...payload, _id: `demo-${Date.now()}` }]);
-        setNotice("Demo period added. This change is temporary.");
-      }
-      setModalOpen(false);
-      setSaving(false);
-      return;
-    }
-
     try {
       if (editingId) {
         await request(`/api/timetable/${editingId}`, {
@@ -242,11 +225,6 @@ export default function Timetable() {
     if (!window.confirm(`Delete ${item.subject || "this period"}?`)) return;
     setError("");
     setNotice("");
-    if (demoMode) {
-      setItems((prev) => prev.filter((row) => getId(row) !== id));
-      setNotice("Demo period deleted. This change is temporary.");
-      return;
-    }
     try {
       await request(`/api/timetable/${id}`, { method: "DELETE" });
       setNotice("Timetable period deleted.");
@@ -268,7 +246,7 @@ export default function Timetable() {
             </div>
             <h1 className="text-2xl font-extrabold sm:text-3xl">Class Timetable</h1>
             <p className="mt-1 text-sm text-blue-100">Manage class-wise weekly periods, subjects and teachers.</p>
-            <p className="mt-3 text-xs text-blue-200">{items.length} timetable periods {demoMode ? "in demo mode" : "loaded from backend"}</p>
+            <p className="mt-3 text-xs text-blue-200">{items.length} timetable periods loaded from backend</p>
           </div>
           <div className="flex flex-wrap gap-2 print:hidden">
             <button onClick={loadTimetable} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-4 py-2.5 text-sm font-semibold hover:bg-white/10 disabled:opacity-50">
@@ -277,7 +255,7 @@ export default function Timetable() {
             <button onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-4 py-2.5 text-sm font-semibold hover:bg-white/10">
               <Printer size={16}/> Print
             </button>
-            <button onClick={openAdd} className="inline-flex items-center gap-2 rounded-xl bg-[#E5A000] px-4 py-2.5 text-sm font-bold text-[#082B4C] hover:bg-amber-400">
+            <button onClick={openAdd} disabled={!classOptions.length} className="inline-flex items-center gap-2 rounded-xl bg-[#E5A000] px-4 py-2.5 text-sm font-bold text-[#082B4C] hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50">
               <Plus size={17}/> Add Period
             </button>
           </div>
@@ -294,7 +272,9 @@ export default function Timetable() {
             <GraduationCap size={18}/> Select Class
           </div>
           <div className="flex flex-wrap gap-2">
-            {CLASSES.map((cls) => (
+            {classOptions.length === 0 ? (
+              <p className="text-sm text-slate-500">No classes found in student API.</p>
+            ) : classOptions.map((cls) => (
               <button key={cls} onClick={() => setSelectedClass(cls)} className={`rounded-xl px-4 py-2 text-sm font-bold transition ${selectedClass === cls ? "bg-[#082B4C] text-white shadow" : "bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-[#082B4C]"}`}>
                 {cls}
               </button>
@@ -327,7 +307,7 @@ export default function Timetable() {
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{selectedDay}</p>
               <p className="font-bold text-[#082B4C]">{selectedClass} Class</p>
             </div>
-            <button onClick={openAdd} className="inline-flex items-center gap-2 rounded-lg bg-[#E5A000] px-3 py-2 text-xs font-bold text-[#082B4C] hover:bg-amber-400 print:hidden">
+            <button onClick={openAdd} disabled={!classOptions.length} className="inline-flex items-center gap-2 rounded-lg bg-[#E5A000] px-3 py-2 text-xs font-bold text-[#082B4C] hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50 print:hidden">
               <Plus size={14}/> Add Period
             </button>
           </div>
@@ -342,7 +322,7 @@ export default function Timetable() {
               <CalendarClock size={38} className="mx-auto text-slate-300"/>
               <h3 className="mt-3 font-bold text-slate-700">No periods scheduled</h3>
               <p className="mt-1 text-sm text-slate-500">No timetable entries found for {selectedClass}, {selectedDay}.</p>
-              <button onClick={openAdd} className="mt-4 rounded-xl bg-[#082B4C] px-4 py-2 text-sm font-semibold text-white print:hidden">Add First Period</button>
+              {classOptions.length > 0 && <button onClick={openAdd} className="mt-4 rounded-xl bg-[#082B4C] px-4 py-2 text-sm font-semibold text-white print:hidden">Add First Period</button>}
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
@@ -372,7 +352,7 @@ export default function Timetable() {
             </div>
           )}
         </section>
-        <p className="text-xs text-slate-500 print:hidden">{demoMode ? "Sample timetable data is active. Changes are temporary and reset when the page reloads." : "Timetable entries are loaded and saved through the backend API."}</p>
+        <p className="text-xs text-slate-500 print:hidden">Timetable entries are loaded and saved through the backend API.</p>
       </main>
 
       {modalOpen && (
@@ -383,7 +363,7 @@ export default function Timetable() {
               <button type="button" onClick={() => setModalOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={19}/></button>
             </div>
             <div className="grid gap-4 p-5 sm:grid-cols-2">
-              <label className="text-xs font-semibold text-slate-600">Class<select className={`${inputClass} mt-1`} value={form.className} onChange={(e) => updateField("className", e.target.value)}>{CLASSES.map((cls) => <option key={cls}>{cls}</option>)}</select></label>
+              <label className="text-xs font-semibold text-slate-600">Class<select required className={`${inputClass} mt-1`} value={form.className} onChange={(e) => updateField("className", e.target.value)}>{classOptions.map((cls) => <option key={cls} value={cls}>{cls}</option>)}</select></label>
               <label className="text-xs font-semibold text-slate-600">Day<select className={`${inputClass} mt-1`} value={form.day} onChange={(e) => updateField("day", e.target.value)}>{DAYS.map((day) => <option key={day}>{day}</option>)}</select></label>
               <label className="text-xs font-semibold text-slate-600 sm:col-span-2">Subject *<input required className={`${inputClass} mt-1`} value={form.subject} onChange={(e) => updateField("subject", e.target.value)} placeholder="e.g. Mathematics"/></label>
               <label className="text-xs font-semibold text-slate-600">Teacher<input className={`${inputClass} mt-1`} value={form.teacher} onChange={(e) => updateField("teacher", e.target.value)} placeholder="Teacher name"/></label>
@@ -400,16 +380,7 @@ export default function Timetable() {
         </div>
       )}
 
-      <style jsx global>{`
-        @page { size: A4; margin: 12mm; }
-        @media print {
-          body { background: white !important; }
-          aside, nav, header, button, input, select, textarea, .print\\:hidden { display: none !important; }
-          main { padding: 0 !important; }
-          main > section:first-child { background: #082B4C !important; }
-          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-        }
-      `}</style>
+
     </div>
   );
 }
