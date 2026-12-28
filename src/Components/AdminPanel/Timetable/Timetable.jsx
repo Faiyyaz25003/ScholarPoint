@@ -245,12 +245,12 @@ export default function Timetable() {
           <div className="pointer-events-none absolute -bottom-28 right-48 h-64 w-64 rounded-full bg-[#E5A000]/10 blur-2xl" />
           <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-bold tracking-[0.16em] text-amber-300">
+              {/* <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-bold tracking-[0.16em] text-amber-300">
                 <CalendarClock size={15}/> SCHOLARPOINT ACADEMIC
-              </div>
+              </div> */}
               <h1 className="text-3xl font-black tracking-tight sm:text-4xl">Class Timetable</h1>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-blue-100">A clear view of your weekly classes, subjects and teaching schedule.</p>
-              <p className="mt-4 text-xs font-medium text-blue-200">{items.length} periods synced from your backend</p>
+              {/* <p className="mt-2 max-w-xl text-sm leading-6 text-blue-100">A clear view of your weekly classes, subjects and teaching schedule.</p>
+              <p className="mt-4 text-xs font-medium text-blue-200">{items.length} periods synced from your backend</p> */}
             </div>
             <div className="flex flex-wrap gap-2 print:hidden">
               <button onClick={loadTimetable} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-bold text-white transition hover:bg-white/20 disabled:opacity-50">
