@@ -434,6 +434,29 @@ export default function RegularFees() {
     .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
   const collection = totalDue ? (totalReceived / totalDue) * 100 : 0;
 
+  // Separate previous-month snapshot; it never gets added to current-month received.
+  const previousMonth = month ? shiftMonth(month, -1) : "";
+  const previousMonthPayments =
+    feeType === "Monthly"
+      ? payments.filter(
+          (payment) =>
+            payment.feeType === "Monthly" && payment.month === previousMonth
+        )
+      : [];
+  const previousMonthReceived = previousMonthPayments.reduce(
+    (sum, payment) => sum + Number(payment.amount || 0),
+    0
+  );
+  const previousMonthCash = previousMonthPayments
+    .filter((payment) => payment.mode === "Cash")
+    .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+  const previousMonthUpi = previousMonthPayments
+    .filter((payment) => ["UPI", "Google Pay"].includes(payment.mode))
+    .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+  const previousMonthBank = previousMonthPayments
+    .filter((payment) => payment.mode === "Bank Transfer")
+    .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+
   const classOptions = [
     ...new Set(
       studentRows.map((s) => s.cls).filter(Boolean)
@@ -650,6 +673,30 @@ export default function RegularFees() {
                     e.target.value && setMonth(e.target.value)
                   }
                 />
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMonth((value) => shiftMonth(value, -1))}
+                    className="rounded-lg border border-white/30 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/10"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const parts = new Intl.DateTimeFormat("en-CA", {
+                        timeZone: "Asia/Kolkata",
+                        year: "numeric",
+                        month: "2-digit",
+                      }).formatToParts(new Date());
+                      const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+                      setMonth(`${values.year}-${values.month}`);
+                    }}
+                    className="rounded-lg border border-white/30 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/10"
+                  >
+                    Current Month
+                  </button>
+                </div>
               </label>
             ) : (
               <label className="text-sm text-blue-100">
@@ -847,7 +894,7 @@ export default function RegularFees() {
             value={totalReceived}
             icon={Wallet}
             color="text-emerald-700"
-            subtitle={`${paidRows.length} fully paid · ${partialRows.length} partial`}
+            subtitle={`${paidRows.length} fully paid · ${partialRows.length} partial · ${feeType === "Monthly" ? monthLabel(month) : selectedYear}`}
           />
 
           <SummaryCard
@@ -911,7 +958,7 @@ export default function RegularFees() {
             value={cash}
             icon={Banknote}
             color="text-[#082B4C]"
-            subtitle="Cash payments"
+            subtitle={feeType === "Monthly" ? `${monthLabel(month)} only` : "Selected year only"}
           />
 
           <SummaryCard
@@ -919,7 +966,7 @@ export default function RegularFees() {
             value={upi}
             icon={Smartphone}
             color="text-emerald-700"
-            subtitle="UPI payments"
+            subtitle={feeType === "Monthly" ? `${monthLabel(month)} only` : "Selected year only"}
           />
 
           <SummaryCard
@@ -927,9 +974,52 @@ export default function RegularFees() {
             value={bank}
             icon={CreditCard}
             color="text-blue-700"
-            subtitle="Bank transfer payments"
+            subtitle={feeType === "Monthly" ? `${monthLabel(month)} only` : "Selected year only"}
           />
         </div>
+
+        {feeType === "Monthly" && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="mb-4">
+              <h2 className="text-lg font-bold text-[#082B4C]">
+                Previous Month Summary — {monthLabel(previousMonth)}
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Separate previous-month collection. These amounts are not added to the selected month's Total Received or payment-mode cards.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <SummaryCard
+                title="Previous Month Received"
+                value={previousMonthReceived}
+                icon={Wallet}
+                color="text-emerald-700"
+                subtitle="Previous month only"
+              />
+              <SummaryCard
+                title="Previous Month Cash"
+                value={previousMonthCash}
+                icon={Banknote}
+                color="text-[#082B4C]"
+                subtitle="Cash payments"
+              />
+              <SummaryCard
+                title="Previous Month UPI"
+                value={previousMonthUpi}
+                icon={Smartphone}
+                color="text-emerald-700"
+                subtitle="UPI / Google Pay"
+              />
+              <SummaryCard
+                title="Previous Month Bank"
+                value={previousMonthBank}
+                icon={CreditCard}
+                color="text-blue-700"
+                subtitle="Bank transfer"
+              />
+            </div>
+          </div>
+        )}
 
         {/* Fee Records Table */}
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -1312,6 +1402,9 @@ export default function RegularFees() {
 
 
 
+
+
+
 // "use client";
 
 // import { useEffect, useMemo, useState } from "react";
@@ -1320,7 +1413,6 @@ export default function RegularFees() {
 //   Search,
 //   FileDown,
 //   IndianRupee,
-//   Users,
 //   Wallet,
 //   Clock3,
 //   CreditCard,
@@ -1331,8 +1423,31 @@ export default function RegularFees() {
 //   Save,
 // } from "lucide-react";
 
-// const STUDENTS_KEY = "scholarpoint_students_v1";
-// const PAYMENTS_KEY = "scholarpoint_payments_v1";
+// const API_URL =
+//   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+
+// const apiRequest = async (endpoint, options = {}) => {
+//   const response = await fetch(`${API_URL}${endpoint}`, {
+//     ...options,
+//     headers: {
+//       "Content-Type": "application/json",
+//       ...(options.headers || {}),
+//     },
+//   });
+
+//   let data;
+//   try {
+//     data = await response.json();
+//   } catch {
+//     throw new Error("Server returned an invalid response.");
+//   }
+
+//   if (!response.ok || data?.success === false) {
+//     throw new Error(data?.message || `Request failed (${response.status}).`);
+//   }
+
+//   return data;
+// };
 
 // const field =
 //   "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#E5A000] focus:ring-2 focus:ring-[#E5A000]/20";
@@ -1340,33 +1455,22 @@ export default function RegularFees() {
 // const inr = (amount) =>
 //   `₹${Number(amount || 0).toLocaleString("en-IN")}`;
 
-// const readStorage = (key, fallback) => {
-//   try {
-//     const value = localStorage.getItem(key);
-//     return value ? JSON.parse(value) : fallback;
-//   } catch {
-//     return fallback;
-//   }
-// };
-
 // const getName = (s) =>
 //   s.name || s.studentName || s.fullName || "Unnamed Student";
 
 // const getClass = (s) =>
 //   s.cls || s.class || s.standard || "-";
 
-// const getFee = (s) =>
-//   Number(s.fee ?? s.monthlyFee ?? s.fees ?? 0);
-
-// const getId = (s, i) =>
-//   String(s.id ?? s.studentId ?? i);
+// const getId = (s) => String(s._id || s.id || s.studentId || "");
 
 // const active = (s) =>
 //   s.active !== false &&
 //   String(s.status || s.studentStatus || "").toLowerCase() !== "left";
 
 // const dateLabel = (value) =>
-//   value ? value.split("-").reverse().join("/") : "-";
+//   value
+//     ? String(value).slice(0, 10).split("-").reverse().join("/")
+//     : "-";
 
 // const monthLabel = (value) => {
 //   if (!value) return "";
@@ -1382,6 +1486,25 @@ export default function RegularFees() {
 //     year: "numeric",
 //   });
 // };
+
+// const shiftMonth = (monthValue, offset = 1) => {
+//   const [year, month] = String(monthValue).split("-").map(Number);
+//   const date = new Date(year, month - 1 + offset, 1);
+//   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+// };
+
+// const getStudentStartMonth = (student, fallbackMonth) => {
+//   const value = student.joinDate || student.admissionDate || student.createdAt;
+//   const candidate = value ? String(value).slice(0, 7) : "";
+//   return /^\d{4}-(0[1-9]|1[0-2])$/.test(candidate)
+//     ? candidate
+//     : fallbackMonth;
+// };
+
+// const getPaymentStudentId = (payment) =>
+//   String(payment.student?._id || payment.student || payment.studentId || "");
+
+// const roundMoney = (value) => Math.round((Number(value || 0) + Number.EPSILON) * 100) / 100;
 
 // function SummaryCard({
 //   title,
@@ -1420,7 +1543,9 @@ export default function RegularFees() {
 
 //   const [authChecked, setAuthChecked] = useState(false);
 //   const [students, setStudents] = useState([]);
-//   const [payments, setPayments] = useState({});
+//   const [payments, setPayments] = useState([]);
+//   const [loading, setLoading] = useState(false);
+//   const [saving, setSaving] = useState(false);
 
 //   const [feeType, setFeeType] = useState("Monthly");
 //   const [month, setMonth] = useState("");
@@ -1441,24 +1566,13 @@ export default function RegularFees() {
 
 //   const [notice, setNotice] = useState("");
 
-//   // Authentication and initial data
+//   // Authentication and initial date setup
 //   useEffect(() => {
-//     if (
-//       sessionStorage.getItem("scholarpoint_admin") !== "true"
-//     ) {
+//     if (sessionStorage.getItem("scholarpoint_admin") !== "true") {
 //       router.replace("/adminlogin");
 //       return;
 //     }
 
-//     const s = readStorage(STUDENTS_KEY, []);
-//     const p = readStorage(PAYMENTS_KEY, {});
-
-//     setStudents(Array.isArray(s) ? s : []);
-//     setPayments(
-//       p && typeof p === "object" ? p : {}
-//     );
-
-//     // Current date in Indian timezone
 //     const dateParts = new Intl.DateTimeFormat("en-CA", {
 //       timeZone: "Asia/Kolkata",
 //       year: "numeric",
@@ -1467,10 +1581,7 @@ export default function RegularFees() {
 //     }).formatToParts(new Date());
 
 //     const dateValues = Object.fromEntries(
-//       dateParts.map((part) => [
-//         part.type,
-//         part.value,
-//       ])
+//       dateParts.map((part) => [part.type, part.value])
 //     );
 
 //     const currentDate =
@@ -1478,93 +1589,186 @@ export default function RegularFees() {
 
 //     setMonth(currentDate.slice(0, 7));
 //     setYear(currentDate.slice(0, 4));
-
-//     setForm((v) => ({
-//       ...v,
-//       date: currentDate,
-//     }));
-
+//     setForm((v) => ({ ...v, date: currentDate }));
 //     setAuthChecked(true);
 //   }, [router]);
 
-//   // Refresh shared student and payment data
+//   // Load students and payment records directly from MongoDB APIs
+//   const fetchData = async () => {
+//     try {
+//       setLoading(true);
+
+//       const [studentData, paymentData] = await Promise.all([
+//         apiRequest("/students"),
+//         apiRequest("/payments"),
+//       ]);
+
+//       setStudents(Array.isArray(studentData.students) ? studentData.students : []);
+//       setPayments(Array.isArray(paymentData.payments) ? paymentData.payments : []);
+//     } catch (error) {
+//       console.error("Regular Fees Fetch Error:", error);
+//       setNotice(error.message || "Unable to load students and payments.");
+//     } finally {
+//       setLoading(false);
+//     }
+//   };
+
 //   useEffect(() => {
-//     if (!authChecked) return;
-
-//     const refresh = () => {
-//       const s = readStorage(STUDENTS_KEY, []);
-//       const p = readStorage(PAYMENTS_KEY, {});
-
-//       setStudents(Array.isArray(s) ? s : []);
-//       setPayments(
-//         p && typeof p === "object" ? p : {}
-//       );
-//     };
-
-//     window.addEventListener("storage", refresh);
-
-//     window.addEventListener(
-//       "scholarpoint-data-change",
-//       refresh
-//     );
-
-//     return () => {
-//       window.removeEventListener("storage", refresh);
-
-//       window.removeEventListener(
-//         "scholarpoint-data-change",
-//         refresh
-//       );
-//     };
+//     if (authChecked) fetchData();
+//     // fetchData is intentionally called when authentication is ready.
+//     // eslint-disable-next-line react-hooks/exhaustive-deps
 //   }, [authChecked]);
 
-//   // Student records
+//   // Normalize student records returned by the Students API
 //   const studentRows = useMemo(() => {
 //     return students
 //       .filter(active)
-//       .map((s, i) => ({
+//       .map((s) => ({
 //         ...s,
-//         _id: getId(s, i),
+//         _id: getId(s),
 //         name: getName(s),
 //         cls: getClass(s),
-//         fee: getFee(s),
-//       }));
+//         // monthlyFee/yearlyFee are set by the Student controller.
+//         fee: Number(s.monthlyFee ?? s.fee ?? s.fees ?? 0),
+//         yearlyFee: Number(s.yearlyFee ?? s.annualFee ?? 0),
+//       }))
+//       .filter((s) => s._id);
 //   }, [students]);
 
 //   const selectedYear = year;
 
-//   // Monthly payment records
+//   const getPeriodPayments = (studentId, type, period) =>
+//     payments.filter((payment) => {
+//       const matchesPeriod =
+//         type === "Monthly"
+//           ? payment.month === period
+//           : String(payment.month || "").startsWith(String(period));
+
+//       return (
+//         getPaymentStudentId(payment) === String(studentId) &&
+//         payment.feeType === type &&
+//         matchesPeriod
+//       );
+//     });
+
+//   // Monthly fees carry forward automatically. Positive balance = outstanding;
+//   // negative balance = prepaid credit available for the next month.
 //   const monthlyRows = useMemo(() => {
-//     return studentRows.map((s) => {
-//       const payment =
-//         payments[`${month}:${s._id}`] || null;
+//     return studentRows.map((student) => {
+//       const studentMonthlyPayments = payments.filter(
+//         (payment) =>
+//           getPaymentStudentId(payment) === student._id &&
+//           payment.feeType === "Monthly" &&
+//           /^\d{4}-(0[1-9]|1[0-2])$/.test(String(payment.month || ""))
+//       );
+//       const earliestPaymentMonth = studentMonthlyPayments
+//         .map((payment) => payment.month)
+//         .sort()[0];
+//       const startMonth = getStudentStartMonth(
+//         student,
+//         earliestPaymentMonth || month
+//       );
+//       const monthlyPayments = studentMonthlyPayments.filter(
+//         (payment) => payment.month <= month
+//       );
+
+//       const paymentByMonth = new Map();
+//       monthlyPayments.forEach((payment) => {
+//         paymentByMonth.set(
+//           payment.month,
+//           roundMoney(
+//             (paymentByMonth.get(payment.month) || 0) + Number(payment.amount || 0)
+//           )
+//         );
+//       });
+
+//       let runningBalance = 0;
+//       let cursor = startMonth;
+//       let loopCount = 0;
+
+//       while (cursor < month && cursor <= month && loopCount < 240) {
+//         runningBalance = roundMoney(
+//           runningBalance + Number(student.fee || 0) - (paymentByMonth.get(cursor) || 0)
+//         );
+//         cursor = shiftMonth(cursor, 1);
+//         loopCount += 1;
+//       }
+
+//       const openingBalance = runningBalance;
+//       const currentFee = startMonth <= month ? Number(student.fee || 0) : 0;
+//       const studentPayments = getPeriodPayments(student._id, "Monthly", month);
+//       const paidAmount = roundMoney(
+//         studentPayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0)
+//       );
+//       const amount = Math.max(0, roundMoney(currentFee + openingBalance));
+//       const closingBalance = roundMoney(openingBalance + currentFee - paidAmount);
+//       const outstanding = Math.max(0, closingBalance);
+//       const prepaid = Math.max(0, -closingBalance);
 
 //       return {
-//         ...s,
+//         ...student,
 //         feeType: "Monthly",
-//         amount: Number(payment?.amount ?? s.fee),
-//         payment,
+//         baseFee: currentFee,
+//         amount,
+//         paidAmount,
+//         openingBalance,
+//         openingOutstanding: Math.max(0, openingBalance),
+//         openingPrepaid: Math.max(0, -openingBalance),
+//         outstanding,
+//         prepaid,
+//         payments: studentPayments,
+//         payment: studentPayments.length
+//           ? {
+//               amount: paidAmount,
+//               mode: [...new Set(studentPayments.map((p) => p.mode))].join(", "),
+//               date: studentPayments
+//                 .slice()
+//                 .sort((a, b) => new Date(b.paymentDate) - new Date(a.paymentDate))[0]
+//                 ?.paymentDate,
+//               paymentIds: studentPayments.map((p) => p._id),
+//             }
+//           : null,
 //         period: month,
 //       };
 //     });
 //   }, [studentRows, payments, month]);
 
-//   // Yearly payment records
+//   // Yearly fee rows use YYYY-01 as the payment month convention.
 //   const yearlyRows = useMemo(() => {
-//     return studentRows.map((s) => {
-//       const payment =
-//         payments[`YEARLY:${selectedYear}:${s._id}`] || null;
+//     return studentRows.map((student) => {
+//       const studentPayments = getPeriodPayments(
+//         student._id,
+//         "Yearly",
+//         selectedYear
+//       );
+//       const paidAmount = studentPayments.reduce(
+//         (sum, payment) => sum + Number(payment.amount || 0),
+//         0
+//       );
 
 //       return {
-//         ...s,
+//         ...student,
 //         feeType: "Yearly",
-//         amount: Number(
-//           payment?.amount ??
-//           s.yearlyFee ??
-//           s.annualFee ??
-//           0
-//         ),
-//         payment,
+//         amount: student.yearlyFee,
+//         baseFee: student.yearlyFee,
+//         paidAmount,
+//         openingBalance: 0,
+//         openingOutstanding: 0,
+//         openingPrepaid: 0,
+//         outstanding: Math.max(0, Number(student.yearlyFee || 0) - paidAmount),
+//         prepaid: Math.max(0, paidAmount - Number(student.yearlyFee || 0)),
+//         payments: studentPayments,
+//         payment: studentPayments.length
+//           ? {
+//               amount: paidAmount,
+//               mode: [...new Set(studentPayments.map((p) => p.mode))].join(", "),
+//               date: studentPayments
+//                 .slice()
+//                 .sort((a, b) => new Date(b.paymentDate) - new Date(a.paymentDate))[0]
+//                 ?.paymentDate,
+//               paymentIds: studentPayments.map((p) => p._id),
+//             }
+//           : null,
 //         period: selectedYear,
 //       };
 //     });
@@ -1574,76 +1778,66 @@ export default function RegularFees() {
 //     feeType === "Monthly" ? monthlyRows : yearlyRows;
 
 //   // Search and filters
-//   const visible = allRows.filter((s) => {
-//     const matchesName = s.name
-//       .toLowerCase()
-//       .includes(query.trim().toLowerCase());
-
+//   const visible = allRows.filter((student) => {
+//     const searchText = query.trim().toLowerCase();
+//     const matchesName =
+//       student.name.toLowerCase().includes(searchText) ||
+//       String(student.phone || "").includes(searchText) ||
+//       String(student.parentName || "").toLowerCase().includes(searchText);
 //     const matchesClass =
-//       classFilter === "All" || s.cls === classFilter;
-
+//       classFilter === "All" || student.cls === classFilter;
+//     const isPaid = student.baseFee > 0 && student.outstanding <= 0;
+//     const isPartial = student.paidAmount > 0 && student.outstanding > 0;
+//     const isUnpaid = student.outstanding > 0 && student.paidAmount <= 0;
 //     const matchesStatus =
 //       statusFilter === "All" ||
-//       (statusFilter === "Paid" && s.payment) ||
-//       (statusFilter === "Unpaid" && !s.payment);
+//       (statusFilter === "Paid" && isPaid) ||
+//       (statusFilter === "Partial" && isPartial) ||
+//       (statusFilter === "Unpaid" && isUnpaid);
 
-//     return (
-//       matchesName &&
-//       matchesClass &&
-//       matchesStatus
-//     );
+//     return matchesName && matchesClass && matchesStatus;
 //   });
 
-//   // Summary calculations
-//   const paidRows = allRows.filter((s) => s.payment);
-
+//   // Summary balances include monthly carry-forward adjustments.
+//   const paidRows = allRows.filter(
+//     (student) => student.baseFee > 0 && student.outstanding <= 0
+//   );
+//   const partialRows = allRows.filter(
+//     (student) => student.paidAmount > 0 && student.outstanding > 0
+//   );
 //   const totalDue = allRows.reduce(
-//     (sum, s) =>
-//       sum +
-//       (s.payment
-//         ? Number(s.payment.amount ?? s.amount)
-//         : s.amount),
+//     (sum, student) => sum + Number(student.amount || 0),
+//     0
+//   );
+//   const totalReceived = allRows.reduce(
+//     (sum, student) => sum + Number(student.paidAmount || 0),
+//     0
+//   );
+//   const pending = allRows.reduce(
+//     (sum, student) => sum + Number(student.outstanding || 0),
+//     0
+//   );
+//   const totalPrepaid = allRows.reduce(
+//     (sum, student) => sum + Number(student.prepaid || 0),
 //     0
 //   );
 
-//   const totalReceived = paidRows.reduce(
-//     (sum, s) =>
-//       sum + Number(s.payment.amount ?? s.amount),
-//     0
+//   const periodPayments = payments.filter((payment) =>
+//     payment.feeType === feeType &&
+//     (feeType === "Monthly"
+//       ? payment.month === month
+//       : String(payment.month || "").startsWith(String(selectedYear)))
 //   );
-
-//   const pending = Math.max(
-//     totalDue - totalReceived,
-//     0
-//   );
-
-//   const cash = paidRows
-//     .filter((s) => s.payment.mode === "Cash")
-//     .reduce(
-//       (sum, s) =>
-//         sum + Number(s.payment.amount ?? s.amount),
-//       0
-//     );
-
-//   const upi = paidRows
-//     .filter((s) => s.payment.mode === "UPI")
-//     .reduce(
-//       (sum, s) =>
-//         sum + Number(s.payment.amount ?? s.amount),
-//       0
-//     );
-
-//   const bank = paidRows
-//     .filter((s) => s.payment.mode === "Bank Transfer")
-//     .reduce(
-//       (sum, s) =>
-//         sum + Number(s.payment.amount ?? s.amount),
-//       0
-//     );
-
-//   const collection = totalDue
-//     ? (totalReceived / totalDue) * 100
-//     : 0;
+//   const cash = periodPayments
+//     .filter((payment) => payment.mode === "Cash")
+//     .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+//   const upi = periodPayments
+//     .filter((payment) => ["UPI", "Google Pay"].includes(payment.mode))
+//     .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+//   const bank = periodPayments
+//     .filter((payment) => payment.mode === "Bank Transfer")
+//     .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+//   const collection = totalDue ? (totalReceived / totalDue) * 100 : 0;
 
 //   const classOptions = [
 //     ...new Set(
@@ -1651,113 +1845,84 @@ export default function RegularFees() {
 //     ),
 //   ].sort();
 
-//   // Save payment
-//   const savePayment = (e) => {
+//   // Save payment through POST /api/payments
+//   const savePayment = async (e) => {
 //     e.preventDefault();
 
 //     const student = studentRows.find(
-//       (s) => s._id === String(form.studentId)
+//       (item) => item._id === String(form.studentId)
 //     );
-
 //     if (!student) {
 //       setNotice("Please select a student.");
 //       return;
 //     }
 
 //     const amount = Number(form.amount);
-
 //     if (!Number.isFinite(amount) || amount <= 0) {
 //       setNotice("Please enter a valid amount.");
 //       return;
 //     }
-
 //     if (!form.date) {
 //       setNotice("Please select payment date.");
 //       return;
 //     }
 
-//     const key =
-//       feeType === "Monthly"
-//         ? `${month}:${student._id}`
-//         : `YEARLY:${selectedYear}:${student._id}`;
-
-//     const updated = {
-//       ...payments,
-
-//       [key]: {
-//         mode: form.mode,
-//         date: form.date,
-//         amount,
-//         feeType: `${feeType} Fees`,
-//         studentId: student._id,
-//         studentName: student.name,
-//         period:
-//           feeType === "Monthly"
-//             ? month
-//             : selectedYear,
-//       },
-//     };
-
 //     try {
-//       localStorage.setItem(
-//         PAYMENTS_KEY,
-//         JSON.stringify(updated)
-//       );
+//       setSaving(true);
+//       const paymentMonth =
+//         feeType === "Monthly" ? month : `${selectedYear}-01`;
 
-//       setPayments(updated);
+//       const result = await apiRequest("/payments", {
+//         method: "POST",
+//         body: JSON.stringify({
+//           studentId: student._id,
+//           amount,
+//           mode: form.mode,
+//           paymentDate: form.date,
+//           feeType,
+//           month: paymentMonth,
+//           note: "",
+//         }),
+//       });
 
-//       window.dispatchEvent(
-//         new Event("scholarpoint-data-change")
-//       );
-
-//       setNotice(
-//         `${feeType} fee payment saved for ${student.name}.`
-//       );
-
-//       setForm((v) => ({
-//         ...v,
-//         studentId: "",
-//         amount: "",
-//       }));
-
+//       setNotice(result.message || `Payment saved for ${student.name}.`);
+//       await fetchData();
+//       setForm((value) => ({ ...value, studentId: "", amount: "" }));
 //       setShowEntry(false);
-//     } catch {
-//       setNotice("Unable to save payment. Please try again.");
+//     } catch (error) {
+//       console.error("Save Payment Error:", error);
+//       setNotice(error.message || "Unable to save payment.");
+//     } finally {
+//       setSaving(false);
 //     }
 //   };
 
-//   // Delete payment
-//   const deletePayment = (student) => {
-//     const key =
-//       feeType === "Monthly"
-//         ? `${month}:${student._id}`
-//         : `YEARLY:${selectedYear}:${student._id}`;
+//   // Delete all transactions for this student and selected fee period.
+//   const deletePayment = async (student) => {
+//     const paymentIds = student.payment?.paymentIds || [];
+//     if (!paymentIds.length) return;
 
-//     if (
-//       !payments[key] ||
-//       !window.confirm(
-//         `Delete ${feeType.toLowerCase()} fee payment for ${student.name}?`
-//       )
-//     ) {
-//       return;
+//     const confirmed = window.confirm(
+//       `Delete all ${feeType.toLowerCase()} fee transactions for ${student.name}?`
+//     );
+//     if (!confirmed) return;
+
+//     try {
+//       setSaving(true);
+//       await Promise.all(
+//         paymentIds.map((id) =>
+//           apiRequest(`/payments/${id}`, { method: "DELETE" })
+//         )
+//       );
+//       setNotice("Payment records deleted successfully.");
+//       await fetchData();
+//     } catch (error) {
+//       console.error("Delete Payment Error:", error);
+//       setNotice(error.message || "Unable to delete payment records.");
+//       await fetchData();
+//     } finally {
+//       setSaving(false);
 //     }
-
-//     const updated = { ...payments };
-
-//     delete updated[key];
-
-//     localStorage.setItem(
-//       PAYMENTS_KEY,
-//       JSON.stringify(updated)
-//     );
-
-//     setPayments(updated);
-
-//     window.dispatchEvent(
-//       new Event("scholarpoint-data-change")
-//     );
-
-//     setNotice("Payment record deleted.");
 //   };
 
 //   // Download CSV
@@ -1768,7 +1933,13 @@ export default function RegularFees() {
 //         "Class",
 //         "Fee Type",
 //         "Period",
-//         "Amount",
+//         "Base Fee",
+//         "Opening Outstanding",
+//         "Opening Prepaid",
+//         "Current Payable",
+//         "Received",
+//         "Closing Outstanding",
+//         "Closing Prepaid",
 //         "Status",
 //         "Payment Mode",
 //         "Payment Date",
@@ -1779,8 +1950,18 @@ export default function RegularFees() {
 //         s.cls,
 //         `${feeType} Fees`,
 //         feeType === "Monthly" ? month : selectedYear,
-//         s.payment?.amount ?? s.amount,
-//         s.payment ? "Paid" : "Unpaid",
+//         s.baseFee,
+//         s.openingOutstanding,
+//         s.openingPrepaid,
+//         s.amount,
+//         s.paidAmount,
+//         s.outstanding,
+//         s.prepaid,
+//         s.baseFee > 0 && s.outstanding <= 0
+//           ? "Paid"
+//           : s.paidAmount > 0 && s.outstanding > 0
+//             ? "Partial"
+//             : "Unpaid",
 //         s.payment?.mode || "-",
 //         s.payment?.date || "-",
 //       ]),
@@ -2020,6 +2201,7 @@ export default function RegularFees() {
 //                 >
 //                   <option>Cash</option>
 //                   <option>UPI</option>
+//                   <option>Google Pay</option>
 //                   <option>Bank Transfer</option>
 //                 </select>
 //               </label>
@@ -2045,23 +2227,24 @@ export default function RegularFees() {
 //             <div className="flex justify-end">
 //               <button
 //                 type="submit"
-//                 className="inline-flex items-center gap-2 rounded-lg bg-[#082B4C] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#10436f]"
+//                 disabled={saving}
+//                 className="inline-flex items-center gap-2 rounded-lg bg-[#082B4C] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#10436f] disabled:cursor-not-allowed disabled:opacity-50"
 //               >
 //                 <Save size={17} />
-//                 Save Payment
+//                 {saving ? "Saving..." : "Save Payment"}
 //               </button>
 //             </div>
 //           </form>
 //         )}
 
 //         {/* Main Summary Cards */}
-//         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+//         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
 //           <SummaryCard
-//             title="Total Fee Due"
+//             title="Current Payable"
 //             value={totalDue}
 //             icon={IndianRupee}
 //             color="text-[#082B4C]"
-//             subtitle={`${allRows.length} students`}
+//             subtitle="After prepaid / outstanding adjustment"
 //           />
 
 //           <SummaryCard
@@ -2069,15 +2252,23 @@ export default function RegularFees() {
 //             value={totalReceived}
 //             icon={Wallet}
 //             color="text-emerald-700"
-//             subtitle={`${paidRows.length} paid records`}
+//             subtitle={`${paidRows.length} fully paid · ${partialRows.length} partial`}
 //           />
 
 //           <SummaryCard
-//             title="Pending Amount"
+//             title="Outstanding Balance"
 //             value={pending}
 //             icon={Clock3}
 //             color="text-red-600"
-//             subtitle={`${allRows.length - paidRows.length} unpaid`}
+//             subtitle="Including previous month balance"
+//           />
+
+//           <SummaryCard
+//             title="Prepaid Balance"
+//             value={totalPrepaid}
+//             icon={Wallet}
+//             color="text-emerald-700"
+//             subtitle="Credit available for next month"
 //           />
 
 //           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -2099,6 +2290,24 @@ export default function RegularFees() {
 //             </div>
 //           </div>
 //         </div>
+
+//         {/* Automatic monthly carry-forward explanation */}
+//         {feeType === "Monthly" && (
+//           <div className="grid gap-4 md:grid-cols-2">
+//             <div className="rounded-2xl border border-red-100 bg-red-50 p-4">
+//               <p className="text-sm font-bold text-red-700">Outstanding Carry Forward</p>
+//               <p className="mt-1 text-xs text-red-600">
+//                 Previous unpaid fees are added to the current month's payable amount.
+//               </p>
+//             </div>
+//             <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
+//               <p className="text-sm font-bold text-emerald-700">Prepaid Carry Forward</p>
+//               <p className="mt-1 text-xs text-emerald-600">
+//                 Extra payment is kept as credit and automatically deducted from future fees.
+//               </p>
+//             </div>
+//           </div>
+//         )}
 
 //         {/* Payment Mode Cards */}
 //         <div className="grid gap-4 md:grid-cols-3">
@@ -2179,6 +2388,7 @@ export default function RegularFees() {
 //             >
 //               <option value="All">All Students</option>
 //               <option value="Paid">Paid Students</option>
+//               <option value="Partial">Partial Payment</option>
 //               <option value="Unpaid">Unpaid Students</option>
 //             </select>
 //           </div>
@@ -2210,7 +2420,13 @@ export default function RegularFees() {
 //               </thead>
 
 //               <tbody className="divide-y divide-slate-100">
-//                 {visible.map((s) => (
+//                 {loading ? (
+//                   <tr>
+//                     <td colSpan="9" className="px-4 py-10 text-center text-slate-500">
+//                       Loading fee records...
+//                     </td>
+//                   </tr>
+//                 ) : visible.map((s) => (
 //                   <tr
 //                     key={s._id}
 //                     className="hover:bg-amber-50/50"
@@ -2234,13 +2450,43 @@ export default function RegularFees() {
 //                     </td>
 
 //                     <td className="px-4 py-4 font-semibold">
-//                       {inr(s.payment?.amount ?? s.amount)}
+//                       {inr(s.amount)}
+//                       <p className="mt-1 text-xs font-normal text-slate-500">
+//                         Base fee: {inr(s.baseFee)}
+//                       </p>
+//                       {s.openingOutstanding > 0 && (
+//                         <p className="text-xs font-normal text-red-600">
+//                           Previous outstanding: {inr(s.openingOutstanding)}
+//                         </p>
+//                       )}
+//                       {s.openingPrepaid > 0 && (
+//                         <p className="text-xs font-normal text-emerald-700">
+//                           Previous prepaid: -{inr(s.openingPrepaid)}
+//                         </p>
+//                       )}
+//                       <p className="mt-1 text-xs font-normal text-emerald-700">
+//                         Received: {inr(s.paidAmount)}
+//                       </p>
+//                       {s.outstanding > 0 && (
+//                         <p className="text-xs font-bold text-red-600">
+//                           Outstanding: {inr(s.outstanding)}
+//                         </p>
+//                       )}
+//                       {s.prepaid > 0 && (
+//                         <p className="text-xs font-bold text-emerald-700">
+//                           Prepaid: {inr(s.prepaid)}
+//                         </p>
+//                       )}
 //                     </td>
 
 //                     <td className="px-4 py-4">
-//                       {s.payment ? (
+//                       {s.baseFee > 0 && s.outstanding <= 0 ? (
 //                         <span className="rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-700">
 //                           Paid
+//                         </span>
+//                       ) : s.paidAmount > 0 && s.outstanding > 0 ? (
+//                         <span className="rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-700">
+//                           Partial
 //                         </span>
 //                       ) : (
 //                         <span className="rounded-full bg-red-100 px-3 py-1.5 text-xs font-bold text-red-700">
@@ -2261,7 +2507,8 @@ export default function RegularFees() {
 //                       {s.payment ? (
 //                         <button
 //                           onClick={() => deletePayment(s)}
-//                           className="rounded-lg px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+//                           disabled={saving}
+//                           className="rounded-lg px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
 //                         >
 //                           Delete
 //                         </button>
@@ -2274,7 +2521,7 @@ export default function RegularFees() {
 //                   </tr>
 //                 ))}
 
-//                 {!visible.length && (
+//                 {!loading && !visible.length && (
 //                   <tr>
 //                     <td
 //                       colSpan="9"
@@ -2316,7 +2563,7 @@ export default function RegularFees() {
 //               </p>
 
 //               <p className="mt-1 text-xl font-extrabold text-red-600">
-//                 {allRows.length - paidRows.length}
+//                 {allRows.length - paidRows.length - partialRows.length}
 //               </p>
 //             </div>
 //           </div>
@@ -2456,13 +2703,15 @@ export default function RegularFees() {
 //         </div>
 
 //         <p className="text-xs text-slate-400">
-//           Monthly payments use the existing YYYY-MM:studentId
-//           records. Yearly payments are stored separately under
-//           YEARLY:YYYY:studentId, so they do not overwrite monthly
-//           payments.
+//           Student and payment records are loaded from your backend API. Monthly prepaid
+//           credits and outstanding balances automatically carry forward. The calculation
+//           starts from each students join date, admission date, or record creation date;
+//           if none exists, it starts from the selected month. Yearly payments use the
+//           YYYY-01 period convention and are calculated separately.
 //         </p>
 
 //       </section>
 //     </div>
 //   );
 // }
+
